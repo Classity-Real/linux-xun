@@ -1,0 +1,30 @@
+#!/bin/sh
+# Verbatim logic from build/device/etc/local.d/20-gpu-perf.start (Alpine
+# image): reduce GPU devfreq / CPU schedutil scaling *latency*, without
+# raising a sustained clock floor or disabling power saving at idle.
+set -u
+log() { echo "gpu-perf: $*" >/dev/kmsg 2>/dev/null; }
+
+for gov in /sys/class/devfreq/*/governor; do
+	[ -f "$gov" ] || continue
+	dir=$(dirname "$gov")
+	name=$(cat "$dir/name" 2>/dev/null || basename "$dir")
+	case "$name" in
+	*gpu*|*kgsl*|*.gpu*) ;;
+	*) continue ;;
+	esac
+	[ -w "$dir/polling_interval" ] && echo 10 >"$dir/polling_interval" 2>/dev/null
+	log "tuned GPU devfreq polling interval on $dir"
+done
+
+for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+	[ -d "$policy" ] || continue
+	gov=$(cat "$policy/scaling_governor" 2>/dev/null)
+	[ "$gov" = "schedutil" ] || continue
+	for f in up_rate_limit_us down_rate_limit_us; do
+		p="$policy/schedutil/$f"
+		[ -w "$p" ] && echo 500 >"$p" 2>/dev/null
+	done
+done
+log "tuned schedutil rate limits"
+exit 0

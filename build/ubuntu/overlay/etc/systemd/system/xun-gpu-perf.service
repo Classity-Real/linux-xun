@@ -1,0 +1,12 @@
+[Unit]
+Description=Tune Adreno devfreq / schedutil latency for xun (no sustained clock floor)
+After=sysinit.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/xun-gpu-perf
+
+[Install]
+WantedBy=multi-user.target
