@@ -1,0 +1,29 @@
+# Budgie Wayland, via SDDM autologin (not tty1, unlike the KDE/XFCE images --
+# Budgie has no direct-Wayland-login path of its own).
+#
+# Budgie's Wayland session only became non-experimental in budgie-desktop
+# 10.10 ("finally makes the Wayland jump" -- the 10.9 version on trixie is
+# described upstream as merely an "initial" port). Debian's madison shows
+# 10.9.2-8 on trixie vs 10.10.4-1 on forky/sid, so image-inner.sh requires
+# SUITE=forky for this list and refuses trixie outright rather than silently
+# handing back the immature session.
+budgie-desktop
+budgie-screensaver
+sddm
+xwayland
+network-manager-applet
+blueman
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+polkit-gnome
+gnome-keyring
+# On-screen keyboard. Budgie's shell has no on-screen-keyboard component of
+# its own (unlike GNOME Shell/Caribou or KDE/maliit); onboard is the
+# conventional fallback on non-GNOME-Shell Wayland/X11 desktops. This is the
+# one piece of this list that's an inference rather than a verified fact --
+# worth confirming once the image actually boots.
+onboard
+gnome-terminal
+nautilus
+gedit
+firefox-esr

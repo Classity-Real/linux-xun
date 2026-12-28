@@ -5,6 +5,13 @@ sysctl -w vm.page-cluster=0 >/dev/null 2>&1 || true
 sysctl -w vm.dirty_background_ratio=5 >/dev/null 2>&1 || true
 sysctl -w vm.dirty_ratio=15 >/dev/null 2>&1 || true
 sysctl -w kernel.hung_task_timeout_secs=30 >/dev/null 2>&1 || true
+# A hung GPU/display fence wait or other kernel-side hang previously just sat
+# there forever (hung_task_timeout only logs it); panic it instead so the
+# reboot-after-panic and hardware-watchdog paths below can actually recover
+# the device instead of it staying frozen until someone forces a reboot.
+sysctl -w kernel.hung_task_panic=1 >/dev/null 2>&1 || true
+sysctl -w kernel.panic=10 >/dev/null 2>&1 || true
+sysctl -w kernel.panic_on_oops=1 >/dev/null 2>&1 || true
 
 if [ -f /etc/init.d/xun-zram ]; then
 	chmod 755 /etc/init.d/xun-zram

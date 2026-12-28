@@ -15,7 +15,11 @@ check "/bin, /sbin, /lib still merged-usr symlinks" test -L "$R/bin" -a -L "$R/s
 check "fstab uses PARTLABEL=Linux" grep -q '^PARTLABEL=Linux / ' "$R/etc/fstab"
 check "tty1 autologin drop-in" grep -q 'autologin xun' "$R/etc/systemd/system/getty@tty1.service.d/autologin.conf"
 check "pam_systemd in the login stack" grep -rq pam_systemd "$R/etc/pam.d/common-session"
-check "no SDDM" test ! -e "$R/usr/bin/sddm"
+if [ "$DESKTOP" = Budgie ]; then
+	check "SDDM present (Budgie's own display manager)" test -e "$R/usr/bin/sddm"
+else
+	check "no SDDM" test ! -e "$R/usr/bin/sddm"
+fi
 check "no Alpine leftovers (rc-service in xun files)" sh -c "! grep -rlE '^[^#]*rc-service' '$R/usr/local' '$R/etc/systemd/system' ${SENSORS:+'$R/usr/bin/xun-sensors'} 2>/dev/null | grep -vE '(15-stability|80-usb)'"
 for bin in umtprd setpriv flock nsenter unshare dbus-send loginctl dnsmasq qbootctl alsaucm hwclock curl ip resize2fs ssh-keygen; do
 	check "command $bin" in_root "PATH=/usr/sbin:/usr/bin command -v $bin"
@@ -61,6 +65,17 @@ case "$DESKTOP" in
 XFCE)
 	check "startxfce4 and labwc" test -x "$R/usr/bin/startxfce4" -a -x "$R/usr/bin/labwc"
 	check "labwc touch mapping" grep -q 'FocalTech FT8203' "$R/home/xun/.config/xfce4/labwc/rc.xml"
+	;;
+Budgie)
+	check "budgie-desktop" test -x "$R/usr/bin/budgie-desktop"
+	check "SDDM autologin for xun" grep -q '^User=xun' "$R/etc/sddm.conf.d/xun-budgie-autologin.conf"
+	sess=$(sed -n 's/^Session=//p' "$R/etc/sddm.conf.d/xun-budgie-autologin.conf")
+	# This is the check for the file-name guess called out in that conf
+	# file's own comment: if budgie-desktop ships its Wayland session
+	# .desktop under a different name, this fails here instead of only at
+	# the SDDM greeter on actual hardware.
+	check "Wayland session file for Session=$sess exists" \
+		test -s "$R/usr/share/wayland-sessions/$sess.desktop"
 	;;
 *)
 	check "gdm autologin" grep -q AutomaticLogin=xun "$R/etc/gdm3/daemon.conf"

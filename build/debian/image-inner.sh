@@ -20,6 +20,7 @@ case "$DESKTOP" in
 XFCE) list=xfce slug=xfce ;;
 GNOME) list=gnome slug=gnome ;;
 "GNOME (Debloated)") list=gnome-debloated slug=gnome-debloated ;;
+Budgie) list=budgie slug=budgie ;;
 *) echo "Unsupported desktop selection: $DESKTOP" >&2; exit 1 ;;
 esac
 case "$SUITE" in
@@ -29,6 +30,14 @@ forky) keyboard=plasma-keyboard
 	kbd_desktop=/usr/share/applications/org.kde.plasma.keyboard.desktop ;;
 *) echo "SUITE must be trixie or forky" >&2; exit 1 ;;
 esac
+if [ "$list" = budgie ]; then
+	# budgie-desktop 10.10 (forky/sid) is the first release where Budgie's
+	# own Wayland session is more than an "initial" port; trixie only has
+	# 10.9.2. Refuse rather than hand back the immature trixie session.
+	[ "$SUITE" = forky ] || { echo "Budgie requires SUITE=forky (trixie only has the immature budgie-desktop 10.9 Wayland port)" >&2; exit 1; }
+	keyboard=onboard
+	kbd_desktop=/usr/share/applications/onboard.desktop
+fi
 IMG=$OUT/xun-debian-$SUITE-$slug.img
 
 apt-get update -qq
@@ -171,6 +180,13 @@ xfce)
 gnome*)
 	install -D -m 644 "$dev/etc/dconf/db/local.d/00-xun" "$R/etc/dconf/db/local.d/00-xun"
 	install -D -m 644 "$dev/etc/dconf/profile/user" "$R/etc/dconf/profile/user"
+	;;
+budgie)
+	# Same on-screen-keyboard autostart as XFCE: Budgie's shell has no
+	# built-in OSK (unlike GNOME Shell/KDE), so onboard needs the same
+	# autostart entry XFCE already relies on, not a new mechanism.
+	install -D -m 644 "$dev/etc/xdg/autostart/xun-onboard.desktop" \
+		"$R/etc/xdg/autostart/xun-onboard.desktop"
 	;;
 esac
 

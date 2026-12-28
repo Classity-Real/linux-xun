@@ -6,8 +6,11 @@
 #   DESKTOP=XFCE ./build/debian/make-debian-image.sh
 #
 # Variables: DESKTOP ("KDE Plasma Desktop" (default), XFCE, GNOME,
-# "GNOME (Debloated)"), SUITE (trixie, forky), SENSORS (1, 0), SIZE (64G),
-# MIRROR, LOCALE, TZ_NAME, KB_LAYOUT.
+# "GNOME (Debloated)", Budgie), SUITE (trixie, forky), SENSORS (1, 0),
+# SIZE (64G), MIRROR, LOCALE, TZ_NAME, KB_LAYOUT.
+# Budgie requires SUITE=forky -- image-inner.sh refuses trixie, since
+# budgie-desktop's Wayland session only left "initial"/immature status in
+# the 10.10 release that ships in forky/sid (trixie has 10.9).
 # Needs Docker; registers qemu-aarch64 binfmt if the host is not arm64.
 set -eu
 BUILD=$(cd "$(dirname "$0")/.." && pwd)

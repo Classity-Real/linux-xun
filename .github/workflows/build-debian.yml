@@ -29,6 +29,7 @@ on:
           - XFCE
           - GNOME
           - GNOME (Debloated)
+          - Budgie
       sensors:
         description: "Build the ADSP sensor stack (hexagonrpcd/libssc)"
         required: false
@@ -93,6 +94,7 @@ jobs:
             build/debian/packages/base.txt build/debian/packages/kde.txt
             build/debian/packages/xfce.txt build/debian/packages/gnome.txt
             build/debian/packages/gnome-debloated.txt
+            build/debian/packages/budgie.txt
             build/debian/patches/xun-sensors-systemd.patch
           )
           for file in "${required[@]}"; do
@@ -103,6 +105,14 @@ jobs:
           # in the repository (this workflow does not fetch firmware/sources).
           test -d build/device
           test -d build/ucm2
+          # budgie-desktop's own Wayland session only stopped being an
+          # "initial"/immature port in 10.10 (forky/sid); trixie only ships
+          # 10.9. image-inner.sh refuses this combination too, but checking
+          # it here fails fast instead of burning a full debootstrap run.
+          if [ "$DESKTOP" = Budgie ] && [ "$SUITE" != forky ]; then
+            echo "::error::Budgie requires suite=forky (trixie only has the immature budgie-desktop 10.9 Wayland port)"
+            exit 1
+          fi
           echo "Debian build preflight passed."
 
       - name: Build Debian rootfs and image
@@ -125,6 +135,7 @@ jobs:
             XFCE) slug=xfce ;;
             GNOME) slug=gnome ;;
             "GNOME (Debloated)") slug=gnome-debloated ;;
+            Budgie) slug=budgie ;;
           esac
           IMG="build/out/xun-debian-$SUITE-$slug.img.sparse"
           MANIFEST="build/out/xun-debian-$SUITE-$slug.packages.txt"
@@ -165,6 +176,7 @@ jobs:
             XFCE) slug=xfce ;;
             GNOME) slug=gnome ;;
             "GNOME (Debloated)") slug=gnome-debloated ;;
+            Budgie) slug=budgie ;;
           esac
           {
             echo "Redmi Pad SE (xun) — EXPERIMENTAL Debian $SUITE ($DESKTOP) image"
