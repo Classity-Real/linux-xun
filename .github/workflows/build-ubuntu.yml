@@ -174,3 +174,34 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: build/ubuntu/out/xun-ubuntu-*.packages.txt
+
+  publish-namespace:
+    name: Publish Kubuntu image to Namespace
+    needs: ubuntu-image
+    runs-on: namespace-profile-workshop
+    timeout-minutes: 45
+    steps:
+      - name: Download built Kubuntu image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xun-ubuntu-${{ inputs.suite }}-image
+          path: downloaded
+
+      - name: Publish image to Namespace
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: xun-ubuntu-${{ inputs.suite }}-image
+          path: downloaded/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Publish summary
+        shell: bash
+        run: |
+          {
+            echo "## Kubuntu image published to Namespace"
+            echo
+            echo "Suite: ${{ inputs.suite }}"
+            echo "Namespace artifact: xun-ubuntu-${{ inputs.suite }}-image"
+          } >> "$GITHUB_STEP_SUMMARY"
