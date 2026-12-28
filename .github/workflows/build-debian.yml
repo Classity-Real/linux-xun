@@ -58,7 +58,11 @@ jobs:
     runs-on: namespace-profile-workshop
     timeout-minutes: 180
     env:
-      SUITE: ${{ inputs.suite }}
+      # Budgie 10.10 Wayland is packaged in Forky. The GitHub mobile
+      # dispatch form has been observed displaying Forky while sending the
+      # default Trixie value, so derive the effective suite from the desktop.
+      REQUESTED_SUITE: ${{ inputs.suite }}
+      SUITE: ${{ inputs.desktop == 'Budgie' && 'forky' || inputs.suite }}
       DESKTOP: ${{ inputs.desktop }}
       SENSORS: ${{ inputs.sensors == true && '1' || '0' }}
       SIZE: ${{ inputs.size }}
