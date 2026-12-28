@@ -1,0 +1,56 @@
+# Base system, recovery tools and board services for the xun Ubuntu rootfs.
+# Installed with the systemd-sysv base already in place from debootstrap
+# (variant=minbase); this list is deliberately short -- anything not listed
+# here is pulled in only as a real dependency of something that is.
+openssh-server
+ca-certificates
+curl
+nano
+htop
+tmux
+bash-completion
+procps
+kmod
+tzdata
+locales
+usbutils
+pciutils
+dosfstools
+e2fsprogs
+strace
+sudo
+network-manager
+bluez
+chrony
+# Native systemd/Debian equivalent of the Alpine image's custom xun-zram
+# OpenRC service: ships its own zramswap.service, so no custom unit needed.
+zram-tools
+# Qualcomm platform helpers (same role as on the Alpine image). All four are
+# real Ubuntu universe packages on noble/arm64 -- image-inner.sh enables the
+# universe component for this.
+qbootctl
+qrtr-tools
+rmtfs
+tqftpserv
+iw
+wpasupplicant
+# Audio
+alsa-utils
+alsa-ucm-conf
+pipewire
+pipewire-pulse
+wireplumber
+# Graphics (freedreno Vulkan/Mesa; Ubuntu's mesa package already targets
+# the upstream driver stack used by this kernel).
+mesa-vulkan-drivers
+mesa-utils
+libdrm-tests
+# PAM / policy
+libpam-systemd
+policykit-1
+# Fonts (keep lean, matches the Alpine image's font set)
+fonts-noto-core
+fonts-noto-color-emoji
+# Media codecs
+gstreamer1.0-libav
+gstreamer1.0-plugins-ugly

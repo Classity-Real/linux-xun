@@ -72,6 +72,7 @@ ADSP sensor core and the cameras are the main pieces still missing.
 | [`docs/PLAN.md`](docs/PLAN.md) | Phased port plan, boot strategy, acceptance criteria, risks, estimate |
 | [`docs/BRINGUP.md`](docs/BRINGUP.md) | Unlocked-bootloader bring-up runbook: data collection, first v4 boot, minimal DTS, debug checklist |
 | [`pmaports/README.md`](pmaports/README.md) | Device, kernel and firmware packages, how to sync them and the remaining boot-deploy step |
+| [`build/ubuntu/README.md`](build/ubuntu/README.md) | Kubuntu (Ubuntu + minimal KDE Plasma) image: scope, layout, package set, how it differs from the Alpine image |
 | [`docs/HARDWARE.md`](docs/HARDWARE.md) | Device inventory from the stock device tree: display, touch, power, audio, cameras, buses, GPIOs, partitions |
 | [`docs/RESOURCES.md`](docs/RESOURCES.md) | Existing kernels, ports, drivers, firmware, tooling, and what each one provides |
 | [`docs/DATA_COLLECTION.md`](docs/DATA_COLLECTION.md) | How the stock DTB/DTBO was extracted and what to collect from a live device |

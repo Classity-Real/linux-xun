@@ -1,0 +1,5 @@
+# Half of physical RAM as compressed swap, matching the Alpine image's
+# build/device/etc/init.d/xun-zram sizing (mem_kb / 2) and priority (100).
+PERCENT=50
+PRIORITY=100
+ALGO=lz4
