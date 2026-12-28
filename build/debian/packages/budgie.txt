@@ -8,14 +8,18 @@
 # SUITE=forky for this list and refuses trixie outright rather than silently
 # handing back the immature session.
 budgie-desktop
-budgie-screensaver
+# Budgie 10.10 Wayland session uses labwc; recommendations are omitted
+# globally by this image builder, so install its compositor explicitly.
+labwc
+# Wayland screen locking (budgie-screensaver is not a Debian package).
+swaylock
 sddm
 xwayland
 network-manager-applet
 blueman
 xdg-desktop-portal
 xdg-desktop-portal-gnome
-polkit-gnome
+# Budgie 10.10 ships its own BudgiePolkit authentication dialog.
 gnome-keyring
 # On-screen keyboard. Budgie's shell has no on-screen-keyboard component of
 # its own (unlike GNOME Shell/Caribou or KDE/maliit); onboard is the
