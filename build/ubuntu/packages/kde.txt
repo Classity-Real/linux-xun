@@ -9,7 +9,7 @@ plasma-workspace-wayland
 kwin-wayland
 sddm
 breeze
-breeze-icons
+breeze-icon-theme
 plasma-nm
 plasma-pa
 bluedevil
