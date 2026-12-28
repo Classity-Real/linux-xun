@@ -39,7 +39,11 @@ fi
 rm -f "$IMG" "$IMG.sparse"
 IMG_REL=${IMG#"$BASE"/}
 docker run --rm --platform linux/arm64 --privileged \
-	-v "$BASE:/build" -w /build \
+	-v "$BASE:/build" \
+	-v "$BASE/../firmware:/firmware:ro" \
+	-v "$BASE/../ucm2:/ucm2:ro" \
+	-v "$BASE/../set-locale.sh:/set-locale.sh:ro" \
+	-w /build \
 	-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
 	-e DESKTOP="${DESKTOP:-KDE Plasma Desktop}" \
 	-e SUITE="$SUITE" \
