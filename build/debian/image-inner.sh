@@ -185,6 +185,25 @@ budgie)
 	# autostart entry XFCE already relies on, not a new mechanism.
 	install -D -m 644 "$dev/etc/xdg/autostart/xun-onboard.desktop" \
 		"$R/etc/xdg/autostart/xun-onboard.desktop"
+	# Budgie's own labwc wrapper (startbudgielabwc) seeds
+	# ~/.config/budgie-desktop/labwc/rc.xml from its packaged template
+	# (/usr/share/budgie-desktop/labwc/rc.xml) the first time it finds
+	# that file missing -- a different config directory from the XFCE
+	# labwc integration above (~/.config/xfce4/labwc/rc.xml), so XFCE's
+	# touch-mapping fix doesn't carry over here. Left unseeded, the
+	# touchscreen gets no transform at all: X/Y come out swapped/inverted,
+	# the same symptom that fix exists for. Pre-seed this file the same
+	# way so startbudgielabwc finds it already present and never
+	# overwrites it.
+	rc=$R/home/xun/.config/budgie-desktop/labwc/rc.xml
+	mkdir -p "$(dirname "$rc")"
+	awk '/<\/labwc_config>/ && !done {
+		print "  <touch>"
+		print "    <deviceName>FocalTech FT8203 Touchscreen</deviceName>"
+		print "    <mapToOutput>DSI-1</mapToOutput>"
+		print "  </touch>"
+		done = 1 }
+		{ print }' "$R/usr/share/budgie-desktop/labwc/rc.xml" >"$rc"
 	;;
 esac
 

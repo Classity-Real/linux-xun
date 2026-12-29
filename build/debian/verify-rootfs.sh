@@ -76,6 +76,11 @@ Budgie)
 	# the SDDM greeter on actual hardware.
 	check "Wayland session file for Session=$sess exists" \
 		test -s "$R/usr/share/wayland-sessions/$sess.desktop"
+	# Budgie's own labwc config dir, not XFCE's -- see the "labwc touch
+	# mapping" check and image-inner.sh's budgie) case for why this is a
+	# separate file from the XFCE one checked above.
+	check "budgie labwc touch mapping" grep -q 'FocalTech FT8203' \
+		"$R/home/xun/.config/budgie-desktop/labwc/rc.xml"
 	# SDDM (unlike KDE/XFCE's tty1-autologin) only ever starts under
 	# graphical.target; shipping it enabled but booting to multi-user.target
 	# is the "boots to a text console, never shows a GUI" regression this
