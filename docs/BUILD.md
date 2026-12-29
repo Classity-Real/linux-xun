@@ -108,7 +108,7 @@ The sources of the port are small and tracked:
 | `build/kernel-touch/ft8203-spi.c` | FocalTech FT8203 over GENI SPI |
 | `build/kernel-battery/sh366101.c` | SinoWealth SH366101 fuel gauge (SBS over I2C) |
 | `build/kernel-audio/fs1815.c` | Foursemi FS1815 speaker amplifiers (I2C, board preset) |
-| `build/patches/*.patch` | power-off through the PMIC (`qcom-pon`, SCM release of `PS_HOLD`), the BQ2589X part number and the QCA Bluetooth in-band sleep workaround |
+| `build/patches/*.patch` | power-off through the PMIC (`qcom-pon`, SCM release of `PS_HOLD`), the BQ2589X part number and fast-charge limits, the QCA Bluetooth in-band sleep workaround, the WUSB3801 Type-C role switch and the matching DWC3 legacy-glue notifier, the SM6225 GPU speed bins, the MSM DRM debug leftovers |
 | `build/config/xun.config` | kernel fragment on top of the tapas base config |
 | `build/topology/SM6225-Xun.m4` | AudioReach topology of the sound card |
 | `build/ucm2/` | ALSA UCM profile (`conf.d/sm4250`, `Qualcomm/sm6225/xun`) |

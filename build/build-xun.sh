@@ -168,6 +168,23 @@ if ! grep -q 'unblock ttyGS holders' "$SRC/drivers/usb/gadget/function/u_serial.
 	}
 fi
 
+# The fork's DPU debug leftovers: a bind-failure bail-out that permanently
+# kills the display, plus the DRM_INFO/pr_info spam in the boot log.
+if grep -q 'DPU catalog: lm=' "$SRC/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/msm-drm-drop-debug-leftovers.patch" || {
+		echo "MSM DRM debug-leftovers patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
+# Khaje speed bins top out at 745 MHz, so cap the GPU OPP table by speed bin
+# instead of letting every unit run the 785 MHz corner.
+if ! grep -q 'opp-745000000' "$SRC/arch/arm64/boot/dts/qcom/sm6225.dtsi"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/sm6225-gpu-speedbin.patch" || {
+		echo "SM6225 GPU speed-bin patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
+
 # --- board files ---------------------------------------------------------
 cp "$ROOT/kernel-dts/sm6225-xiaomi-xun.dts" "$SRC/$DTS_DIR/"
 cp "$ROOT"/kernel-panel/panel-xiaomi-m84-*.c "$SRC/drivers/gpu/drm/panel/"

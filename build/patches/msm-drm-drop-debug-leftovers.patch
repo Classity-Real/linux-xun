@@ -1,0 +1,101 @@
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -585,9 +585,6 @@
+ 	struct msm_display_info info;
+ 	int i, rc = 0;
+ 
+-	if (!(priv->kms->dsi[0] || priv->kms->dsi[1]))
+-		return -19;
+-
+ 	/*
+ 	 * We support following confiurations:
+ 	 * - Single DSI host (dsi0 or dsi1)
+@@ -817,10 +814,6 @@
+ 	dev = dpu_kms->dev;
+ 	priv = dev->dev_private;
+ 	catalog = dpu_kms->catalog;
+-	DRM_INFO("DPU catalog: lm=%d intf=%d dspp=%d ctl=%d wb=%d sspp=%d\n",
+-		 catalog->mixer_count, catalog->intf_count,
+-		 catalog->dspp_count, catalog->ctl_count,
+-		 catalog->wb_count, catalog->sspp_count);
+ 
+ 	/*
+ 	 * Create encoder and query display drivers to create
+@@ -830,23 +823,15 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	DRM_INFO("DPU catalog: lm=%d intf=%d dspp=%d ctl=%d wb=%d sspp=%d\n",
+-		 catalog->mixer_count, catalog->intf_count,
+-	  catalog->dspp_count, catalog->ctl_count,
+-	  catalog->wb_count, catalog->sspp_count);
+-
+ 	num_encoders = 0;
+ 	drm_for_each_encoder(encoder, dev) {
+ 		num_encoders++;
+ 		if (catalog->cwb_count > 0)
+ 			encoder->possible_clones = dpu_encoder_get_clones(encoder);
+ 	}
+-	DRM_INFO("num_encoders = %d", num_encoders);
+ 
+ 	max_crtc_count = min(catalog->mixer_count, num_encoders);
+ 
+-	DRM_INFO("max_crtc_count = %d", max_crtc_count);
+-
+ 	/* Create the planes, keeping track of one primary/cursor per crtc */
+ 	for (i = 0; i < catalog->sspp_count; i++) {
+ 		enum drm_plane_type type;
+--- a/drivers/gpu/drm/msm/dsi/dsi.c
++++ b/drivers/gpu/drm/msm/dsi/dsi.c
+@@ -94,19 +94,16 @@
+ 	platform_set_drvdata(pdev, msm_dsi);
+ 
+ 	/* Init dsi host */
+-	pr_info("ret = msm_dsi_host_init(msm_dsi);");
+ 	ret = msm_dsi_host_init(msm_dsi);
+ 	if (ret)
+ 		goto destroy_dsi;
+ 
+ 	/* GET dsi PHY */
+-	pr_info("ret = dsi_get_phy(msm_dsi);");
+ 	ret = dsi_get_phy(msm_dsi);
+ 	if (ret)
+ 		goto destroy_dsi;
+ 
+ 	/* Register to dsi manager */
+-	pr_info("ret = msm_dsi_manager_register(msm_dsi);");
+ 	ret = msm_dsi_manager_register(msm_dsi);
+ 	if (ret)
+ 		goto destroy_dsi;
+@@ -114,7 +111,6 @@
+ 	return msm_dsi;
+ 
+ destroy_dsi:
+-	pr_info("fail on dsi_init");
+ 	dsi_destroy(msm_dsi);
+ 	return ERR_PTR(ret);
+ }
+@@ -175,21 +171,15 @@
+ 	struct msm_dsi *msm_dsi;
+ 
+ 	DBG("");
+-	pr_info("msm_dsi = dsi_init(pdev);");
+ 	msm_dsi = dsi_init(pdev);
+ 	if (IS_ERR(msm_dsi)) {
+ 		/* Don't fail the bind if the dsi port is not connected */
+-		if (PTR_ERR(msm_dsi) == -ENODEV) {
+-			pr_info("fail on PTR_ERR(msm_dsi) == -ENODEV");
++		if (PTR_ERR(msm_dsi) == -ENODEV)
+ 			return 0;
+-		} else {
+-			pr_info("no fail on PTR_ERR(msm_dsi) == -ENODEV");
++		else
+ 			return PTR_ERR(msm_dsi);
+-		}
+ 	}
+ 
+-	pr_info("dsi_dev_probe done");
+-
+ 	return 0;
+ }
+ 
