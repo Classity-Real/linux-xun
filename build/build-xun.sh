@@ -148,6 +148,15 @@ if ! grep -q 'wusb3801_detect_role' "$SRC/drivers/usb/typec/wusb3801.c"; then
 		exit 1
 	}
 fi
+# xun binds the legacy qcom,dwc3 glue, which had no role-switch notification,
+# so the QSCRATCH override asserted at probe was never released and the xHCI
+# root port never saw a connection. Give that glue a pre_set_role callback.
+if ! grep -q 'dwc3_qcom_set_role_notifier' "$SRC/drivers/usb/dwc3/dwc3-qcom-legacy.c"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/dwc3-qcom-legacy-role-switch.patch" || {
+		echo "DWC3 legacy glue role-switch patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
 
 # Removing acm.usb0 with an open ttyGS port must not wait forever when the
 # gadget was never enumerated: acm_disable() is then skipped, so nothing

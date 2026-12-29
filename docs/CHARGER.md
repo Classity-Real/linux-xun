@@ -158,6 +158,32 @@ the charger to turn on the 5 V boost and then disables it on disconnect. When
 the last host-mode partner is removed the role returns to device and DWC3
 recreates the UDC, so the peripheral gadget re-enumerates.
 
+Setting the role was not enough, because SM6225 binds the *legacy*
+`qcom,dwc3` glue (`drivers/usb/dwc3/dwc3-qcom-legacy.c`, matched through the
+split `usb@4ef8800` + `usb@4e00000` nodes of `sm6225.dtsi`) and that glue has no
+role-switch callback: it asserted the QSCRATCH software
+`UTMI_OTG_VBUS_VALID`/`SW_SESSVLD_SEL` override at probe for peripheral mode and
+never released it. The QUSB2 PHY therefore kept driving DP/DM as a peripheral
+even after the core moved to host, so the xHCI root port never saw the
+peripheral's connect and nothing enumerated (charging was unaffected, which is
+why the tablet still charged and the gadget still worked).
+`build/patches/dwc3-qcom-legacy-role-switch.patch` gives that glue a
+`.pre_set_role` glue op, the same mechanism the flattened `qcom,snps-dwc3` glue
+uses, so the override follows the role in both directions. The Type-C patch also
+switches the role to host *before* enabling the boost, and back after removing
+VBUS, so the PHY is ready when the peripheral starts driving the data lines.
+
+The ops are attached inside `dwc3_probe()` from the parent's `qcom,dwc3`
+compatible instead of by the glue driver, because `xun-usb-mode resume` (run by
+the `50-usb-gadget.sh` sleep hook installed in both images) unbinds and rebinds
+only the DWC3 *child*: the glue never re-runs its probe, so a glue-installed
+callback would be lost after the first suspend while the QSCRATCH override it
+owns would not.
+
+Both patches are untested on hardware: they were verified by cross-compiling
+`dwc3-qcom-legacy.o` and `wusb3801.o` and by reading the QSCRATCH register
+semantics, not by plugging a device in.
+
 The SC89890H uses a different boost encoding from the TI BQ25890:
 `REG0A[7:4]` selects `(VBUS - 3.9 V) / 100 mV` and `REG0A[2:0]` selects the
 current-limit index. `build/patches/bq2589x-sc89890h-otg.patch` programs

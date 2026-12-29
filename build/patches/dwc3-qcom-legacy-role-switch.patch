@@ -1,0 +1,102 @@
+--- a/drivers/usb/dwc3/core.c
++++ b/drivers/usb/dwc3/core.c
+@@ -2401,6 +2401,18 @@
+ 	dwc->dev = &pdev->dev;
+ 	dwc->glue_ops = NULL;
+ 
++	/*
++	 * Glue drivers that populate the core device with
++	 * of_platform_populate(), like the legacy qcom,dwc3 binding, have no
++	 * way to hand us their ops before probe.  Taking them from the glue's
++	 * own probe would not survive a rebind of this device, so resolve them
++	 * from the parent here.  Only a built-in glue can be referenced this
++	 * way, hence IS_BUILTIN rather than IS_ENABLED.
++	 */
++	if (IS_BUILTIN(CONFIG_USB_DWC3_QCOM) && pdev->dev.parent &&
++	    of_device_is_compatible(pdev->dev.parent->of_node, "qcom,dwc3"))
++		dwc->glue_ops = &dwc3_qcom_legacy_glue_ops;
++
+ 	probe_data.dwc = dwc;
+ 	probe_data.res = res;
+ 	probe_data.properties = DWC3_DEFAULT_PROPERTIES;
+--- a/drivers/usb/dwc3/core.h
++++ b/drivers/usb/dwc3/core.h
+@@ -1002,6 +1002,11 @@
+ 	void	(*pre_run_stop)(struct dwc3 *dwc, bool is_on);
+ };
+ 
++#if IS_BUILTIN(CONFIG_USB_DWC3_QCOM)
++/* Glue ops for the legacy qcom,dwc3 binding, see dwc3-qcom-legacy.c. */
++extern const struct dwc3_glue_ops dwc3_qcom_legacy_glue_ops;
++#endif
++
+ /**
+  * struct dwc3 - representation of our controller
+  * @drd_work: workqueue used for role swapping
+--- a/drivers/usb/dwc3/dwc3-qcom-legacy.c
++++ b/drivers/usb/dwc3/dwc3-qcom-legacy.c
+@@ -90,6 +90,8 @@
+ 	bool			pm_suspended;
+ 	struct icc_path		*icc_path_ddr;
+ 	struct icc_path		*icc_path_apps;
++
++	enum usb_role		current_role;
+ };
+ 
+ static inline void dwc3_qcom_setbits(void __iomem *base, u32 offset, u32 val)
+@@ -155,6 +157,40 @@
+ 	return NOTIFY_DONE;
+ }
+ 
++/*
++ * The Type-C port controller drives the DWC3 core role switch directly
++ * (usb-role-switch on the snps,dwc3 node).  Unlike the qcom,snps-dwc3 glue
++ * in dwc3-qcom.c, this legacy glue gets no notification of that, so the
++ * QSCRATCH software VBUS/session-valid override programmed at probe for
++ * peripheral mode stays asserted after the core has switched to host.
++ * Track the role here and drive the override from it, as dwc3-qcom.c does
++ * through its .pre_set_role glue callback.
++ */
++static void dwc3_qcom_set_role_notifier(struct dwc3 *dwc, enum usb_role next_role)
++{
++	struct dwc3_qcom *qcom = platform_get_drvdata(to_platform_device(dwc->dev->parent));
++
++	/* USB_ROLE_NONE means "no partner": the core falls back to its default. */
++	if (next_role == USB_ROLE_NONE)
++		next_role = dwc->role_switch_default_mode == USB_DR_MODE_HOST ?
++			    USB_ROLE_HOST : USB_ROLE_DEVICE;
++
++	if (qcom->current_role == next_role)
++		return;
++
++	if (next_role == USB_ROLE_DEVICE)
++		dwc3_qcom_vbus_override_enable(qcom, true);
++	else
++		dwc3_qcom_vbus_override_enable(qcom, false);
++
++	qcom->current_role = next_role;
++}
++
++const struct dwc3_glue_ops dwc3_qcom_legacy_glue_ops = {
++	.pre_set_role	= dwc3_qcom_set_role_notifier,
++};
++EXPORT_SYMBOL_GPL(dwc3_qcom_legacy_glue_ops);
++
+ static int dwc3_qcom_register_extcon(struct dwc3_qcom *qcom)
+ {
+ 	struct device		*dev = qcom->dev;
+@@ -809,6 +845,14 @@
+ 	if (qcom->mode != USB_DR_MODE_HOST)
+ 		dwc3_qcom_vbus_override_enable(qcom, true);
+ 
++	/*
++	 * dwc3_probe() attached dwc3_qcom_legacy_glue_ops to the core, so the
++	 * override above is released again when a Type-C controller switches
++	 * the core to host mode.  Seed what that override currently is.
++	 */
++	qcom->current_role = qcom->mode == USB_DR_MODE_HOST ?
++			     USB_ROLE_HOST : USB_ROLE_DEVICE;
++
+ 	/* register extcon to override sw_vbus on Vbus change later */
+ 	ret = dwc3_qcom_register_extcon(qcom);
+ 	if (ret)
