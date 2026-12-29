@@ -87,17 +87,15 @@ pkgs=$(cat "$D/packages/base.txt" "$D/packages/$list.txt" |
 run apt-get install -y --no-install-recommends $pkgs
 
 if [ "$SENSORS" = 1 ]; then
-	if [ "$SUITE" = trixie ]; then
-		cp "$D/build-sensors.sh" "$SRC/sensors/hexagonrpcd/0001-"*.patch "$R/var/tmp/"
-		run sh /var/tmp/build-sensors.sh "$MIRROR" \
-			"/var/tmp/$(basename "$SRC"/sensors/hexagonrpcd/0001-*.patch)"
-		rm -f "$R/var/tmp/build-sensors.sh" "$R"/var/tmp/0001-*.patch
-	else
-		# forky has libssc and iio-sensor-proxy 3.9; its hexagonrpcd lacks
-		# the sns_reg_version patch.
-		run apt-get install -y --no-install-recommends hexagonrpcd iio-sensor-proxy libssc2
-		echo "WARNING: forky hexagonrpcd is unpatched (sns_reg_version)" >&2
-	fi
+	# Always build the patched hexagonrpcd (sns_reg_version), on forky too.
+	# Without that patch the ADSP can never write its sensor registry and
+	# keeps retrying indefinitely -- visible at boot as endless
+	# "qcom_q6v5_pas ...remoteproc: Handover signaled, but it already
+	# happened" spam from the ADSP PAS node, with no further boot progress.
+	cp "$D/build-sensors.sh" "$SRC/sensors/hexagonrpcd/0001-"*.patch "$R/var/tmp/"
+	run sh /var/tmp/build-sensors.sh "$MIRROR" "$SUITE" \
+		"/var/tmp/$(basename "$SRC"/sensors/hexagonrpcd/0001-*.patch)"
+	rm -f "$R/var/tmp/build-sensors.sh" "$R"/var/tmp/0001-*.patch
 fi
 
 # --- files shared with the Alpine build (single source of truth) ------------
