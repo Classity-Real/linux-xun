@@ -1,0 +1,29 @@
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -1857,11 +1857,25 @@
+ 					opp-supported-hw = <0x1f>;
+ 				};
+ 
++				/*
++				 * khaje fuse 0x9d (157, speed bin 3) tops out at
++				 * 745 MHz on the same nominal CX corner; only the
++				 * 0x00/0xeb/0xd8 fuses (bins 0/1/2) are binned for
++				 * 785 MHz.  Handing bin 3 the 785 MHz OPP lets the
++				 * GPU hang and recover under load.
++				 */
++				opp-745000000 {
++					opp-hz = /bits/ 64 <745000000>;
++					opp-peak-kBps = <12148437>;
++					required-opps = <&rpmpd_opp_nom>;
++					opp-supported-hw = <0x8>;
++				};
++
+ 				opp-785000000 {
+ 					opp-hz = /bits/ 64 <785000000>;
+ 					opp-peak-kBps = <12148437>;
+ 					required-opps = <&rpmpd_opp_nom>;
+-					opp-supported-hw = <0xf>;
++					opp-supported-hw = <0x7>;
+ 				};
+ 
+ 				opp-1025000000 {

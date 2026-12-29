@@ -74,6 +74,30 @@ If no USB device appears at all:
   empty when it is not bound) and
   `echo $(ls /sys/class/udc | head -1) >/sys/kernel/config/usb_gadget/g1/UDC`.
 
+### A device plugged into the tablet (OTG host mode)
+
+Three separate things have to happen for a peripheral to enumerate: the
+DWC3 role has to move to host, the charger has to source 5 V, and the PHY has
+to let the connect through. In that order:
+
+```sh
+cat /sys/class/typec/port0/data_role       # "[host]" with a device attached
+cat /sys/class/typec/port0/power_role      # "[source]"
+cat /sys/class/usb_role/*/role             # host
+ls /sys/bus/platform/devices/ | grep xhci  # the root hub only exists in host mode
+dmesg | grep -iE "wusb3801|dwc3|xhci"
+```
+
+`data_role` stays `none`/`[device]` when the WUSB3801 does not see a SINK
+partner; the boost stays off then, so the attached device is unpowered.
+When the role is `host`, `xhci-hcd` exists and VBUS is measured at 5 V but
+`dmesg` never prints `new high-speed USB device`, the QSCRATCH software
+VBUS/session-valid override is still asserted: it keeps the QUSB2 PHY driving
+DP/DM as a peripheral, so the connect edge never reaches the root port.
+`build/patches/dwc3-qcom-legacy-role-switch.patch` is the fix for that (this
+SoC binds the legacy `qcom,dwc3` glue, which has no role-switch notification of
+its own) and it is still unverified on hardware.
+
 ## SSH
 
 ```sh
@@ -179,6 +203,55 @@ If the tablet ends up in the stock recovery, `adb reboot bootloader` (with USB
 debugging working there) or a long power-key press gets it back. The boot slot
 is marked good at boot by `build/device/etc/local.d/10-boot-success.start`
 (`qbootctl -m`), so ABL does not fall back to recovery after a few boots.
+
+## Freezes and reboots
+
+The reported symptom is a screen that stops reacting while audio keeps playing,
+which needs a forced reboot. Nothing in this tree reproduces or measures it, so
+the recovery path stays minimal and the evidence path stays open:
+
+- ramoops is set up (`ramoops@5d000000` in `build/kernel-dts/sm6225-xiaomi-xun.dts`,
+  `CONFIG_PSTORE_RAM=y`) and `build/device/etc/local.d/15-stability.start`
+  mounts `/sys/fs/pstore` and copies it to `/var/log/pstore/`. But
+  `CONFIG_PSTORE_CONSOLE` is **not** enabled, so a record is written only by an
+  oops or a panic: an empty `/var/log/pstore/` after a freeze means the kernel
+  never died and it was the hardware watchdog (or the power key) that ended it.
+- the systemd hardware watchdog
+  (`build/debian/overlay/etc/systemd/system.conf.d/xun-watchdog.conf`,
+  `CONFIG_QCOM_WDT`) is the only automatic reset. `kernel.hung_task_panic`,
+  `kernel.panic` and `kernel.panic_on_oops` are deliberately **not** set:
+  they rebooted the tablet over ordinary slow eMMC/SD I/O and destroyed the
+  hung-task backtrace that explained it. `rcupdate.rcu_cpu_stall_suppress=1`
+  is gone from the kernel command line for the same reason.
+
+Suspects that are addressed in the kernel rather than in userspace:
+
+- `build/patches/sm6225-gpu-speedbin.patch` — the GPU OPP table let fuse `0x9d`
+  (157, speed bin 3) run at 785 MHz, while the vendor binning for that fuse
+  stops at 745 MHz (same nominal CX corner). An overclocked Adreno 610 hangs
+  under load and the DPU freeze that follows matches the symptom. After this
+  patch a 157-fuse unit must show 745 MHz and no 785 MHz:
+
+  ```sh
+  cat /sys/class/devfreq/*gpu*/available_frequencies
+  dmesg | grep -i "speed-bin"      # "missing support for speed-bin" = unknown fuse
+  ```
+
+  The capping only works when the fuse is readable and known: the GPU node takes
+  `speed_bin` from the `gpu-speed-bin@6006` nvmem cell in `sm6225.dtsi`
+  (`ADRENO_QUIRK_SOFTFUSE` is not set for A610, so there is no fallback),
+  `fuse_to_supp_hw()` answers `UINT_MAX` for an unlisted fuse and
+  `a6xx_set_supported_hw()` then falls back to `BIT(0)`, and a missing or
+  unreadable cell returns `-ENOENT`, which skips
+  `devm_pm_opp_set_supported_hw()` entirely and leaves every OPP available.
+- `build/patches/msm-drm-drop-debug-leftovers.patch` — removes the fork's
+  `return -19` in `_dpu_kms_initialize_dsi()` (a component bind failure is not
+  retried, so a board whose DSI host probe deferred lost the display until the
+  next boot) and the `pr_info`/`DRM_INFO` spam left in `dsi.c` and `dpu_kms.c`.
+
+Neither is confirmed on hardware. Before blaming a new suspect, capture the
+log of a freeze that happened *without* a watchdog reset: `dmesg -w` over SSH
+into another machine, or `console=ttyMSM0` on the serial console.
 
 ## Collecting state for a report
 

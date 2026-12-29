@@ -57,7 +57,7 @@
 		 * Removing either one alone, or both, left touch and display
 		 * disagreeing; this is the combination confirmed to work.
 		 */
-		bootargs = "console=tty0 consoleblank=0 loglevel=7 printk.devkmsg=on log_buf_len=2M clk_ignore_unused pd_ignore_unused fw_devlink=off deferred_probe_timeout=120 rcupdate.rcu_cpu_stall_suppress=1 video=DSI-1:panel_orientation=upside_down";
+		bootargs = "console=tty0 consoleblank=0 loglevel=7 printk.devkmsg=on log_buf_len=2M clk_ignore_unused pd_ignore_unused fw_devlink=off deferred_probe_timeout=120 video=DSI-1:panel_orientation=upside_down";
 
 		/* 1200x1920, 32 bpp: the splash buffer ABL scans out */
 		framebuffer0: framebuffer@5c000000 {
@@ -428,7 +428,10 @@
 			compatible = "usb-c-connector";
 			label = "USB-C";
 			power-role = "dual";
-			try-power-role = "sink";
+			/* Bias toward sourcing VBUS so a plain USB-A OTG peripheral
+			 * (no independent power of its own) actually gets powered;
+			 * "sink" here left host mode permanently unusable. */
+			try-power-role = "source";
 			data-role = "dual";
 			typec-power-opmode = "default";
 			pd-disable;
@@ -469,10 +472,15 @@
 		/* DPDM is triggered by the charger driver after gadget pull-up release. */
 		ti,enable-termination;
 
+		/*
+		 * The BQ25890 VBUS regulator is enable/disable-only; its driver
+		 * does not implement set_voltage. Keep voltage selection in
+		 * ti,boost-voltage above and do not impose regulator constraints
+		 * that make regulator registration attempt an unsupported
+		 * 2.6 V -> 5 V transition.
+		 */
 		usb_otg_vbus: usb-otg-vbus {
 			regulator-name = "usb_otg_vbus";
-			regulator-min-microvolt = <5000000>;
-			regulator-max-microvolt = <5000000>;
 		};
 	};
 };
@@ -541,6 +549,11 @@
 	phy-names = "usb2-phy";
 	maximum-speed = "high-speed";
 	dr_mode = "otg";
+	/* Register as a generic USB role-switch consumer so the WUSB3801
+	 * Type-C controller's role detection (see typec@60) can actually
+	 * flip this controller between host and peripheral; without this,
+	 * role-switch-default-mode below is the only mode dwc3 ever uses. */
+	usb-role-switch;
 	role-switch-default-mode = "peripheral";
 };
 

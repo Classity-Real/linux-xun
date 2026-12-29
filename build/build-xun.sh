@@ -148,6 +148,15 @@ if ! grep -q 'wusb3801_detect_role' "$SRC/drivers/usb/typec/wusb3801.c"; then
 		exit 1
 	}
 fi
+# xun binds the legacy qcom,dwc3 glue, which had no role-switch notification,
+# so the QSCRATCH override asserted at probe was never released and the xHCI
+# root port never saw a connection. Give that glue a pre_set_role callback.
+if ! grep -q 'dwc3_qcom_set_role_notifier' "$SRC/drivers/usb/dwc3/dwc3-qcom-legacy.c"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/dwc3-qcom-legacy-role-switch.patch" || {
+		echo "DWC3 legacy glue role-switch patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
 
 # Removing acm.usb0 with an open ttyGS port must not wait forever when the
 # gadget was never enumerated: acm_disable() is then skipped, so nothing
@@ -155,6 +164,23 @@ fi
 if ! grep -q 'unblock ttyGS holders' "$SRC/drivers/usb/gadget/function/u_serial.c"; then
 	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/u-serial-release-hangup.patch" || {
 		echo "u_serial release hangup patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
+
+# The fork's DPU debug leftovers: a bind-failure bail-out that permanently
+# kills the display, plus the DRM_INFO/pr_info spam in the boot log.
+if grep -q 'DPU catalog: lm=' "$SRC/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/msm-drm-drop-debug-leftovers.patch" || {
+		echo "MSM DRM debug-leftovers patch did not apply cleanly" >&2
+		exit 1
+	}
+fi
+# Khaje speed bins top out at 745 MHz, so cap the GPU OPP table by speed bin
+# instead of letting every unit run the 785 MHz corner.
+if ! grep -q 'opp-745000000' "$SRC/arch/arm64/boot/dts/qcom/sm6225.dtsi"; then
+	patch -d "$SRC" -p1 -s -N <"$ROOT/patches/sm6225-gpu-speedbin.patch" || {
+		echo "SM6225 GPU speed-bin patch did not apply cleanly" >&2
 		exit 1
 	}
 fi

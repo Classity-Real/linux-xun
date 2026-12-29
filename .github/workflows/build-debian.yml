@@ -29,16 +29,22 @@ on:
           - XFCE
           - GNOME
           - GNOME (Debloated)
+          - Budgie
       sensors:
         description: "Build the ADSP sensor stack (hexagonrpcd/libssc)"
         required: false
         type: boolean
         default: true
       size:
-        description: "Image size (passed to truncate, e.g. 12G)"
+        description: "Image size (e.g. 64G; filesystem grows to fill the Linux partition on boot)"
         required: false
         type: string
-        default: 12G
+        default: 64G
+      skip_integrity_check:
+        description: "Skip the post-build sparse-image round-trip and e2fsck check"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,7 +58,11 @@ jobs:
     runs-on: namespace-profile-workshop
     timeout-minutes: 180
     env:
-      SUITE: ${{ inputs.suite }}
+      # Budgie 10.10 Wayland is packaged in Forky. The GitHub mobile
+      # dispatch form has been observed displaying Forky while sending the
+      # default Trixie value, so derive the effective suite from the desktop.
+      REQUESTED_SUITE: ${{ inputs.suite }}
+      SUITE: ${{ inputs.desktop == 'Budgie' && 'forky' || inputs.suite }}
       DESKTOP: ${{ inputs.desktop }}
       SENSORS: ${{ inputs.sensors == true && '1' || '0' }}
       SIZE: ${{ inputs.size }}
@@ -88,6 +98,7 @@ jobs:
             build/debian/packages/base.txt build/debian/packages/kde.txt
             build/debian/packages/xfce.txt build/debian/packages/gnome.txt
             build/debian/packages/gnome-debloated.txt
+            build/debian/packages/budgie.txt
             build/debian/patches/xun-sensors-systemd.patch
           )
           for file in "${required[@]}"; do
@@ -98,6 +109,14 @@ jobs:
           # in the repository (this workflow does not fetch firmware/sources).
           test -d build/device
           test -d build/ucm2
+          # budgie-desktop's own Wayland session only stopped being an
+          # "initial"/immature port in 10.10 (forky/sid); trixie only ships
+          # 10.9. image-inner.sh refuses this combination too, but checking
+          # it here fails fast instead of burning a full debootstrap run.
+          if [ "$DESKTOP" = Budgie ] && [ "$SUITE" != forky ]; then
+            echo "::error::Budgie requires suite=forky (trixie only has the immature budgie-desktop 10.9 Wayland port)"
+            exit 1
+          fi
           echo "Debian build preflight passed."
 
       - name: Build Debian rootfs and image
@@ -111,6 +130,7 @@ jobs:
           MIRROR: http://deb.debian.org/debian
 
       - name: Check output integrity
+        if: ${{ !inputs.skip_integrity_check }}
         shell: bash
         run: |
           set -euo pipefail
@@ -119,6 +139,7 @@ jobs:
             XFCE) slug=xfce ;;
             GNOME) slug=gnome ;;
             "GNOME (Debloated)") slug=gnome-debloated ;;
+            Budgie) slug=budgie ;;
           esac
           IMG="build/out/xun-debian-$SUITE-$slug.img.sparse"
           MANIFEST="build/out/xun-debian-$SUITE-$slug.packages.txt"
@@ -131,7 +152,19 @@ jobs:
           # looked fine on the pre-sparse image.
           RAW="$RUNNER_TEMP/xun-debian-$SUITE-$slug.raw.img"
           simg2img "$IMG" "$RAW"
-          e2fsck -fn "$RAW"
+          # The hosted runner may ship e2fsprogs 1.46.x, which cannot read
+          # ext4 FEATURE_C12 produced by the newer Debian Trixie toolchain.
+          # Run the independent check with Trixie e2fsprogs instead of the
+          # runner host version. The image is read-only to the checker.
+          # Bind-mount the exact image file, rather than the directory, so
+          # no host-only shell variable needs to be expanded inside Docker.
+          docker run --rm -v "$RAW:/image.raw:ro" debian:trixie-slim sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends e2fsprogs
+            e2fsck -V
+            test -f /image.raw
+            e2fsck -fn /image.raw
+          '
           rm -f "$RAW"
 
           echo "image: $(du -h "$IMG" | cut -f1)"
@@ -147,6 +180,7 @@ jobs:
             XFCE) slug=xfce ;;
             GNOME) slug=gnome ;;
             "GNOME (Debloated)") slug=gnome-debloated ;;
+            Budgie) slug=budgie ;;
           esac
           {
             echo "Redmi Pad SE (xun) — EXPERIMENTAL Debian $SUITE ($DESKTOP) image"
@@ -164,28 +198,32 @@ jobs:
             echo "same way if the Debian image does not boot or regresses."
           } > "build/out/xun-debian-$SUITE-$slug.FLASH-INSTRUCTIONS.txt"
 
-      - name: Generate image checksums
+      - name: Generate image checksum
         shell: bash
         run: |
           set -euo pipefail
           cd build/out
           sha256sum xun-debian-*.img.sparse xun-debian-*.FLASH-INSTRUCTIONS.txt > SHA256SUMS
 
-      - name: Upload Debian image artifact
-        uses: actions/upload-artifact@v4
+      # Store the large image in Namespace's high-performance artifact storage.
+      # Compression level 0 avoids wasting runner time recompressing sparse data.
+      - name: Upload Debian image to Namespace
+        uses: namespace-actions/upload-artifact@v1
         with:
           name: xun-debian-${{ env.SUITE }}-image
           retention-days: 7
+          compression-level: 0
           if-no-files-found: error
           path: |
             build/out/xun-debian-*.img.sparse
             build/out/xun-debian-*.FLASH-INSTRUCTIONS.txt
             build/out/SHA256SUMS
 
-      - name: Upload package manifest
-        uses: actions/upload-artifact@v4
+      - name: Upload package manifest to Namespace
+        uses: namespace-actions/upload-artifact@v1
         with:
           name: xun-debian-${{ env.SUITE }}-packages
           retention-days: 7
+          compression-level: 0
           if-no-files-found: error
           path: build/out/xun-debian-*.packages.txt
