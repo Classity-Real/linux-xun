@@ -76,6 +76,17 @@ Budgie)
 	# the SDDM greeter on actual hardware.
 	check "Wayland session file for Session=$sess exists" \
 		test -s "$R/usr/share/wayland-sessions/$sess.desktop"
+	# SDDM (unlike KDE/XFCE's tty1-autologin) only ever starts under
+	# graphical.target; shipping it enabled but booting to multi-user.target
+	# is the "boots to a text console, never shows a GUI" regression this
+	# build previously had.
+	check "sddm enabled" in_root "systemctl is-enabled --quiet sddm.service"
+	# Plain readlink (not -f): the symlink's target is an absolute in-chroot
+	# path, and resolving it against the host root (where this script runs,
+	# unlike the chroot-relative "$u masked" check above) would look in the
+	# wrong filesystem entirely.
+	check "default target is graphical" \
+		sh -c "[ \"\$(basename \"\$(readlink '$R/etc/systemd/system/default.target')\")\" = graphical.target ]"
 	;;
 *)
 	check "gdm autologin" grep -q AutomaticLogin=xun "$R/etc/gdm3/daemon.conf"

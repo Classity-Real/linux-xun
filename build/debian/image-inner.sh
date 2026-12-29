@@ -240,6 +240,13 @@ units="ssh NetworkManager bluetooth chrony rmtfs tqftpserv qbootctl \
 run systemctl enable $units
 case "$list" in
 gnome*) run systemctl set-default graphical.target; run systemctl enable gdm3 || true ;;
+# Unlike KDE/XFCE (tty1 autologin execs the session directly, no display
+# manager involved -- see verify-rootfs.sh), Budgie goes through SDDM, and
+# SDDM only ever starts under graphical.target. Falling through to the `*`
+# branch's multi-user.target here would leave SDDM enabled but never
+# activated: the device boots to a text console and sits there printing
+# logs, with no GUI, which is exactly the regression this fixes.
+budgie) run systemctl set-default graphical.target; run systemctl enable sddm || true ;;
 *) run systemctl set-default multi-user.target ;;
 esac
 
