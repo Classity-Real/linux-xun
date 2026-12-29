@@ -1,6 +1,0 @@
-#!/bin/sh
-# Same logic as build/device/etc/local.d/10-boot-success.start (Alpine image).
-set -eu
-slot=$(qbootctl 2>/dev/null | sed -n "s/^Current slot: _//p") || slot=
-[ -n "$slot" ] && qbootctl -m "$slot"
-exit 0

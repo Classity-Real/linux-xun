@@ -41,11 +41,3 @@ build/*
 !build/firmware/**
 !build/set-locale.sh
 !build/desktop-xfce.txt
-!build/ubuntu/
-!build/ubuntu/**
-# Runtime build output under build/ubuntu/, not source: re-excluded after the
-# broad include above (gitignore gives the later, more specific rule the win
-# once a parent directory has been un-ignored).
-build/ubuntu/out/
-build/ubuntu/rootfs-install/
-build/ubuntu/ssh/
