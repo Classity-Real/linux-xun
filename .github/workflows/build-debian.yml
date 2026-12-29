@@ -1,8 +1,8 @@
 # Build a Debian rootfs image for xun (build/debian/make-debian-image.sh),
-# evaluated as an alternative userspace to the Alpine image built by
-# .github/workflows/image.yml. Manual dispatch only: this branch is an
-# isolated test path and is not meant to run automatically on every push
-# until the Debian build is validated (see build/debian handoff notes).
+# the primary desktop userspace image for this device, built on top of the
+# same Alpine-based boot/kernel/firmware baseline as
+# .github/workflows/image.yml. Manual dispatch only -- not run automatically
+# on every push.
 #
 # Artifacts are named xun-debian-* to stay clearly separate from the
 # Alpine xun-boot-img / xun-userdata-img artifacts image.yml uploads.
