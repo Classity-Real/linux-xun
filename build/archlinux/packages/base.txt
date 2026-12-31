@@ -1,0 +1,61 @@
+# Base system. The ArchLinuxARM rootfs tarball already has systemd, udev,
+# shadow (login/passwd/useradd) and glibc locale machinery, so this list only
+# adds what's missing from that seed.
+sudo
+bash-completion
+tzdata
+# Recovery and debug tools
+openssh
+e2fsprogs
+util-linux
+iproute2
+iputils
+curl
+ca-certificates
+nano
+less
+htop
+tmux
+procps-ng
+kmod
+usbutils
+pciutils
+dosfstools
+strace
+zstd
+python
+glib2
+# Network and Bluetooth
+networkmanager
+wpa_supplicant
+iw
+wireless-regdb
+bluez
+bluez-utils
+chrony
+dnsmasq
+# Qualcomm platform helpers -- KNOWN GAP: qbootctl, rmtfs and tqftpserv have
+# no official Arch Linux ARM package (Debian carries its own builds of
+# these). Left out of this first pass rather than guessing at an AUR/source
+# build blind; xun-usb-mode, A/B bootctl switching and the modem TFTP
+# service are not yet ported. See build/archlinux/README.md.
+# Audio: PulseAudio, matching the Alpine/Debian images
+alsa-utils
+alsa-ucm-conf
+pulseaudio
+pulseaudio-bluetooth
+upower
+# Graphics (freedreno/turnip)
+mesa
+vulkan-freedreno
+mesa-utils
+libdrm
+# Fonts, firmware, codecs
+noto-fonts
+noto-fonts-emoji
+linux-firmware-qcom
+linux-firmware-atheros
+gst-libav
+gst-plugins-ugly
+# umtp-responder (used by xun-usb-mode) has no official Arch package either
+# -- KNOWN GAP, see build/archlinux/README.md.

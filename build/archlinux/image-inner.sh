@@ -1,0 +1,190 @@
+#!/bin/bash
+# Build an Arch Linux ARM root filesystem image for the Redmi Pad SE (xun).
+# Runs as root in a privileged arm64 container started by
+# make-archlinux-image.sh. /src is build/ (read-only), /out receives the
+# image. Structurally mirrors build/debian/image-inner.sh; the difference
+# is the rootfs seed (the official ArchLinuxARM tarball instead of
+# debootstrap) and the package manager (pacman instead of apt).
+set -euo pipefail
+
+SRC=${SRC:-/src}
+OUT=${OUT:-/out}
+R=${ROOTFS:-/rootfs}
+D=$SRC/archlinux
+DESKTOP=${DESKTOP:-KDE Plasma Desktop}
+SIZE=${SIZE:-64G}
+MIRROR=${MIRROR:-http://os.archlinuxarm.org}
+TARBALL_URL=${TARBALL_URL:-$MIRROR/os/ArchLinuxARM-aarch64-latest.tar.gz}
+
+case "$DESKTOP" in
+"KDE Plasma Desktop") list=kde slug=kde ;;
+*) echo "Unsupported desktop selection: $DESKTOP (only KDE Plasma Desktop is ported so far)" >&2; exit 1 ;;
+esac
+IMG=$OUT/xun-archlinux-$slug.img
+
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends curl ca-certificates e2fsprogs \
+	android-sdk-libsparse-utils >/dev/null
+
+# --- rootfs seed -------------------------------------------------------------
+# No official Arch Linux ARM aarch64 container image exists (Docker Hub's
+# archlinux/archlinux is x86_64-only), so there is nothing to debootstrap
+# from. Instead, extract the upstream tarball directly: it already contains
+# a working aarch64 pacman and a minimal base system, which the chroot/run()
+# helper below then builds on, the same way debootstrap's minbase seed does
+# for the Debian image.
+rm -rf "$R"
+mkdir -p "$R"
+tarball=/var/tmp/archlinuxarm.tar.gz
+curl -fL --retry 3 -o "$tarball" "$TARBALL_URL"
+tar --numeric-owner -xpzf "$tarball" -C "$R"
+rm -f "$tarball"
+
+cp /etc/resolv.conf "$R/etc/resolv.conf"
+mount -t proc proc "$R/proc"
+mount --rbind /sys "$R/sys"; mount --make-rslave "$R/sys"
+mount --rbind /dev "$R/dev"; mount --make-rslave "$R/dev"
+cleanup() { umount -R "$R/proc" "$R/sys" "$R/dev" 2>/dev/null || true; }
+trap cleanup EXIT
+
+run() { chroot "$R" /usr/bin/env PATH=/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
+
+# pacman's package signature keyring has to be initialized before anything
+# can be installed; the tarball ships pacman-key but not a populated keyring.
+run pacman-key --init
+run pacman-key --populate archlinuxarm
+run pacman -Syu --noconfirm
+
+pkgs=$(cat "$D/packages/base.txt" "$D/packages/$list.txt" |
+	sed -e 's/#.*//' -e 's/[[:space:]]*$//' | grep -v '^$' | sort -u | tr '\n' ' ')
+# shellcheck disable=SC2086
+run pacman -S --noconfirm --needed $pkgs
+
+# SENSORS is not wired up yet: hexagonrpcd (the patched ADSP sensor daemon
+# built from source for Debian/Alpine) has no Arch Linux ARM package and
+# porting its build to pacman/makepkg is a separate, disclosed follow-up --
+# see build/archlinux/README.md. Sensors stay off on this image for now.
+
+# --- files shared with the Alpine/Debian builds (single source of truth) ---
+dev=$SRC/device
+put() { # put <mode> <path below device/> [destination]
+	install -D -m "$1" "$dev/$2" "$R/${3:-$2}"
+}
+put 644 etc/NetworkManager/conf.d/99-wifi-mac.conf
+put 644 etc/NetworkManager/conf.d/90-xun-wifi-powersave.conf
+put 755 etc/NetworkManager/dispatcher.d/90-time-sync
+put 644 etc/bluetooth/main.conf
+put 644 etc/dnsmasq-xun.conf
+put 644 etc/sysctl.conf etc/sysctl.d/90-xun.conf
+put 644 etc/udev/rules.d/81-libssc-xiaomi-xun.rules
+put 755 usr/local/bin/xun-usb-mode
+put 755 usr/local/bin/time-sync
+put 755 usr/local/bin/ft8203-cal
+for s in 15-stability 20-gpu-perf 45-audio 75-usb-dpdm 80-usb-reconnect; do
+	put 755 "etc/local.d/$s.start" "usr/local/lib/xun/$s.start"
+done
+# systemd runs sleep hooks from here, not from /usr/libexec/elogind
+put 755 usr/libexec/elogind/system-sleep/50-usb-gadget.sh usr/lib/systemd/system-sleep/50-usb-gadget.sh
+
+# Arch-only overlay (systemd units, pacman hooks, etc -- analogous to
+# build/debian/overlay). /sbin, /bin and /lib are already symlinks into /usr
+# in the ArchLinuxARM tarball, so nothing may be copied as a directory over
+# them.
+if [ -d "$D/overlay" ]; then
+	[ ! -d "$D/overlay/etc" ] || cp -r --no-preserve=ownership "$D/overlay/etc/." "$R/etc/"
+	[ ! -d "$D/overlay/usr" ] || cp -r --no-preserve=ownership "$D/overlay/usr/." "$R/usr/"
+fi
+# No sensor unit shipped yet (see the SENSORS note above), so nothing to
+# strip out for a sensor-disabled build, unlike the Debian image.
+chmod 755 "$R"/usr/local/bin/xun-start-session "$R"/usr/local/bin/lpunpack \
+	"$R"/usr/local/lib/xun/* 2>/dev/null || true
+chmod 440 "$R/etc/sudoers.d/xun" 2>/dev/null || true
+mkdir -p "$R/etc/xun"
+printf '%s\n' "$DESKTOP" >"$R/etc/xun/desktop"
+
+mkdir -p "$R/usr/share/alsa/ucm2" "$R/usr/lib/firmware"
+cp -r --no-preserve=ownership "$SRC/ucm2/." "$R/usr/share/alsa/ucm2/"
+# after pacman, so the port's firmware wins over the packaged files
+cp -r --no-preserve=ownership "$SRC/firmware/." "$R/usr/lib/firmware/"
+
+# --- desktop ----------------------------------------------------------------
+case "$list" in
+kde)
+	install -D -m 644 "$dev/etc/xdg/kwinrc" "$R/etc/xdg/kwinrc"
+	sed -i 's|^InputMethod=.*|InputMethod=/usr/share/applications/onboard.desktop|' "$R/etc/xdg/kwinrc"
+	mkdir -p "$R/etc/environment.d"
+	echo 'QSG_USE_SIMPLE_ANIMATION_DRIVER=1' >"$R/etc/environment.d/90-xun.conf"
+	;;
+esac
+
+# --- system configuration ---------------------------------------------------
+echo xun >"$R/etc/hostname"
+printf '127.0.0.1 localhost xun\n::1 localhost\n' >"$R/etc/hosts"
+cat >"$R/etc/fstab" <<'FSTAB'
+# The initramfs already mounted / read-write; systemd grows it to the partition.
+PARTLABEL=Linux / ext4 defaults,noatime,errors=remount-ro,x-systemd.growfs 0 1
+FSTAB
+
+sh "$SRC/set-locale.sh" "$R" "${LOCALE:-en_US.UTF-8}" "${TZ_NAME:-America/Sao_Paulo}" "${KB_LAYOUT:-us}"
+sed -i "s/^#\(${LOCALE:-en_US.UTF-8} UTF-8\)/\1/" "$R/etc/locale.gen"
+run locale-gen
+
+# --- accounts (same names, uid and passwords as the Alpine/Debian images) --
+run useradd -m -u 1000 -U -s /bin/bash xun
+run groupadd -r nopasswdlogin
+for g in wheel audio video render input uucp lp; do
+	run sh -c "getent group $g >/dev/null || groupadd -r $g; usermod -aG $g xun"
+done
+run usermod -aG nopasswdlogin xun
+printf 'xun:xun\nroot:xun\n' | run chpasswd
+# sudo via the wheel group, same effect as Debian's dedicated xun sudoers file
+echo '%wheel ALL=(ALL:ALL) ALL' >"$R/etc/sudoers.d/xun"
+chmod 440 "$R/etc/sudoers.d/xun"
+if [ -d "$D/overlay/home/xun" ]; then
+	cp -r --no-preserve=ownership "$D/overlay/home/xun/." "$R/home/xun/"
+fi
+if [ -s "$SRC/ssh/xun_key.pub" ]; then
+	install -d -m 700 "$R/root/.ssh" "$R/home/xun/.ssh"
+	install -m 600 "$SRC/ssh/xun_key.pub" "$R/root/.ssh/authorized_keys"
+	install -m 600 "$SRC/ssh/xun_key.pub" "$R/home/xun/.ssh/authorized_keys"
+fi
+run chown -R xun:xun /home/xun
+mkdir -p "$R/etc/ssh/sshd_config.d"
+printf 'PermitRootLogin prohibit-password\nPubkeyAuthentication yes\nPasswordAuthentication yes\n' \
+	>"$R/etc/ssh/sshd_config.d/10-xun.conf"
+
+# --- services ----------------------------------------------------------------
+# qbootctl/rmtfs/tqftpserv/xun-sensors/xun-modem are left out of `units` --
+# their packages/units don't exist on this image yet (see the gaps noted
+# above and in build/archlinux/README.md). sshd (not "ssh" -- that's
+# Debian's alias) is the real unit name on Arch.
+units="sshd NetworkManager bluetooth chronyd \
+	xun-usb xun-usb-dpdm xun-usb-reconnect xun-stability xun-zram \
+	xun-gpu-perf xun-audio xun-time-sync serial-getty@ttyGS0"
+# shellcheck disable=SC2086
+run systemctl enable $units
+# KDE here follows the Debian image's KDE case: tty1 autologin execs the
+# session directly, no display manager, so multi-user.target is enough.
+run systemctl set-default multi-user.target
+
+# --- clean up ------------------------------------------------------------
+run pacman -Scc --noconfirm
+rm -f "$R"/etc/ssh/ssh_host_* "$R/var/lib/dbus/machine-id" "$R/etc/machine-id"
+: >"$R/etc/machine-id"
+printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' >"$R/etc/resolv.conf"
+run pacman -Q >"$OUT/xun-archlinux-$slug.packages.txt"
+cleanup
+trap - EXIT
+
+SRC="$SRC" DESKTOP="$DESKTOP" bash "$D/verify-rootfs.sh" "$R"
+
+# --- image -------------------------------------------------------------------
+# Same ext4 feature restrictions and label as the proven Alpine/Debian images.
+rm -f "$IMG"
+truncate -s "$SIZE" "$IMG"
+mke2fs -q -t ext4 -L tapas_root -m 0 \
+	-E root_owner=0:0,lazy_itable_init=0,lazy_journal_init=0 \
+	-O '^metadata_csum,^64bit,^metadata_csum_seed' -d "$R" -F "$IMG"
+e2fsck -fn "$IMG"
+img2simg "$IMG" "$IMG.sparse"
+echo "rootfs: $(du -sh "$R" | cut -f1)  image: $IMG.sparse ($(du -h "$IMG.sparse" | cut -f1))"

@@ -1,0 +1,29 @@
+# KDE Plasma Wayland, no SDDM (tty1 autologin -- same as the Debian KDE image)
+plasma-desktop
+plasma-workspace
+kwin
+xorg-xwayland
+plasma-nm
+plasma-pa
+bluedevil
+powerdevil
+kscreen
+breeze
+breeze-icons
+breeze-gtk
+kde-gtk-config
+kde-cli-tools
+kio-extras
+ksystemstats
+polkit-kde-agent
+xdg-desktop-portal
+xdg-desktop-portal-kde
+xdg-user-dirs
+# On-screen keyboard: maliit-keyboard/plasma-keyboard (what Debian uses) are
+# not in official Arch repos, so this uses onboard instead (same fallback
+# already proven for Budgie on Debian).
+onboard
+konsole
+dolphin
+kate
+firefox

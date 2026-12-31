@@ -1,0 +1,190 @@
+# Build an Arch Linux ARM rootfs image for xun
+# (build/archlinux/make-archlinux-image.sh), on top of the same Alpine-based
+# boot/kernel/firmware baseline as .github/workflows/image.yml. Manual
+# dispatch only -- not run automatically on every push.
+#
+# EARLY/EXPERIMENTAL, more so than build-debian.yml: only KDE Plasma is
+# ported, sensors are not wired up, and qbootctl/rmtfs/tqftpserv/umtp-responder
+# have no Arch Linux ARM package yet (so A/B bootctl switching, modem/Wi-Fi
+# firmware bring-up and MTP mode are not yet ported either). See
+# build/archlinux/README.md for the full gap list.
+#
+# Artifacts are named xun-archlinux-* to stay clearly separate from the
+# Alpine xun-boot-img / xun-userdata-img and Debian xun-debian-* artifacts.
+name: xun Arch Linux ARM image (experimental)
+
+on:
+  workflow_dispatch:
+    inputs:
+      desktop:
+        description: "Desktop environment"
+        required: true
+        type: choice
+        default: KDE Plasma Desktop
+        options:
+          - KDE Plasma Desktop
+      size:
+        description: "Image size (e.g. 64G; filesystem grows to fill the Linux partition on boot)"
+        required: false
+        type: string
+        default: 64G
+      skip_integrity_check:
+        description: "Skip the post-build sparse-image round-trip and e2fsck check"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xun-archlinux-image
+  cancel-in-progress: true
+
+jobs:
+  archlinux-image:
+    runs-on: namespace-profile-workshop
+    timeout-minutes: 180
+    env:
+      DESKTOP: ${{ inputs.desktop }}
+      SIZE: ${{ inputs.size }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+          df -h /
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs
+
+      - name: Enable ARM64 containers
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Check Arch Linux build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            build/archlinux/make-archlinux-image.sh build/archlinux/image-inner.sh
+            build/archlinux/verify-rootfs.sh
+            build/archlinux/packages/base.txt build/archlinux/packages/kde.txt
+          )
+          for file in "${required[@]}"; do
+            test -s "$file" || { echo "::error::Required build input missing or empty: $file"; exit 1; }
+          done
+          test -d build/archlinux/overlay
+          # These are shared with the Alpine/Debian images and must already
+          # be present in the repository (this workflow does not fetch
+          # firmware/sources).
+          test -d build/device
+          test -d build/ucm2
+          echo "Arch Linux ARM build preflight passed."
+
+      - name: Build Arch Linux ARM rootfs and image
+        # make-archlinux-image.sh runs image-inner.sh in a privileged arm64
+        # container. image-inner.sh calls verify-rootfs.sh itself near the
+        # end of the build (under `set -euo pipefail`), so a failed
+        # verification check fails this step -- and the job -- before any
+        # image is produced.
+        run: ./build/archlinux/make-archlinux-image.sh
+
+      - name: Check output integrity
+        if: ${{ !inputs.skip_integrity_check }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$DESKTOP" in
+            "KDE Plasma Desktop") slug=kde ;;
+          esac
+          IMG="build/out/xun-archlinux-$slug.img.sparse"
+          MANIFEST="build/out/xun-archlinux-$slug.packages.txt"
+          test -s "$IMG" || { echo "::error::Sparse image missing or empty: $IMG"; exit 1; }
+          test -s "$MANIFEST" || { echo "::error::Package manifest missing or empty: $MANIFEST"; exit 1; }
+
+          # Round-trip the sparse image back to a raw ext4 image and run an
+          # independent e2fsck, so a corrupt or truncated sparse conversion
+          # is caught here even if image-inner.sh's own build-time e2fsck
+          # looked fine on the pre-sparse image.
+          RAW="$RUNNER_TEMP/xun-archlinux-$slug.raw.img"
+          simg2img "$IMG" "$RAW"
+          docker run --rm -v "$RAW:/image.raw:ro" debian:trixie-slim sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends e2fsprogs
+            e2fsck -V
+            test -f /image.raw
+            e2fsck -fn /image.raw
+          '
+          rm -f "$RAW"
+
+          echo "image: $(du -h "$IMG" | cut -f1)"
+          echo "$IMG" >>"$GITHUB_STEP_SUMMARY"
+          sha256sum "$IMG" "$MANIFEST" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Write flash instructions
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$DESKTOP" in
+            "KDE Plasma Desktop") slug=kde ;;
+          esac
+          {
+            echo "Redmi Pad SE (xun) — EXPERIMENTAL Arch Linux ARM ($DESKTOP) image"
+            echo
+            echo "This replaces only the Linux-labelled root filesystem partition"
+            echo "(PARTLABEL=Linux). It does not touch Android userdata"
+            echo "(/dev/mmcblk1p91) or Android boot, and it is not an installer:"
+            echo "it assumes the xun Linux partition already exists (see the"
+            echo "Alpine xun-install-image workflow)."
+            echo
+            echo "KNOWN GAPS in this first pass -- see build/archlinux/README.md:"
+            echo "  no sensors (hexagonrpcd/libssc not ported), no modem/Wi-Fi"
+            echo "  firmware bring-up (qbootctl/rmtfs/tqftpserv not ported), no"
+            echo "  MTP mode (umtp-responder not ported)."
+            echo
+            echo "fastboot flash Linux xun-archlinux-$slug.img.sparse"
+            echo "fastboot --set-active=b"
+            echo "fastboot reboot"
+            echo
+            echo "Keep the Alpine or Debian image available as a fallback:"
+            echo "reflash it the same way if this image does not boot or regresses."
+          } > "build/out/xun-archlinux-$slug.FLASH-INSTRUCTIONS.txt"
+
+      - name: Generate image checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build/out
+          sha256sum xun-archlinux-*.img.sparse xun-archlinux-*.FLASH-INSTRUCTIONS.txt > SHA256SUMS
+
+      # Store the large image in Namespace's high-performance artifact storage.
+      # Compression level 0 avoids wasting runner time recompressing sparse data.
+      - name: Upload Arch Linux image to Namespace
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: xun-archlinux-image
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            build/out/xun-archlinux-*.img.sparse
+            build/out/xun-archlinux-*.FLASH-INSTRUCTIONS.txt
+            build/out/SHA256SUMS
+
+      - name: Upload package manifest to Namespace
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: xun-archlinux-packages
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: build/out/xun-archlinux-*.packages.txt
