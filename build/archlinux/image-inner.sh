@@ -146,6 +146,11 @@ sed -i "s/^#\(${LOCALE:-en_US.UTF-8} UTF-8\)/\1/" "$R/etc/locale.gen"
 run locale-gen
 
 # --- accounts (same names, uid and passwords as the Alpine/Debian images) --
+# The ArchLinuxARM tarball ships its own default "alarm" user at UID 1000
+# ("useradd: UID 1000 is not unique" otherwise); drop it so xun can have
+# that UID instead, matching the Alpine/Debian images.
+existing=$(run getent passwd 1000 | cut -d: -f1 || true)
+[ -z "$existing" ] || run userdel -r "$existing" 2>/dev/null || run userdel "$existing" 2>/dev/null || true
 run useradd -m -u 1000 -U -s /bin/bash xun
 run groupadd -r nopasswdlogin
 for g in wheel audio video render input uucp lp; do
