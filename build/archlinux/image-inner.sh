@@ -59,6 +59,11 @@ run() { chroot "$R" /usr/bin/env PATH=/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
 if ! grep -q '^DisableSandbox' "$R/etc/pacman.conf"; then
 	sed -i '/^\[options\]/a DisableSandbox' "$R/etc/pacman.conf"
 fi
+# CheckSpace's statvfs() on the cache dir also doesn't work under
+# qemu-user-static ("could not determine cachedir mount point", then a
+# false "not enough free disk space"); turn that check off too.
+sed -i '/^CheckSpace/d' "$R/etc/pacman.conf"
+mkdir -p "$R/var/cache/pacman/pkg"
 
 # pacman's package signature keyring has to be initialized before anything
 # can be installed; the tarball ships pacman-key but not a populated keyring.
