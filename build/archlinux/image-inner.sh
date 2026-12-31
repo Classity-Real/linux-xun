@@ -216,6 +216,22 @@ run systemctl mask systemd-networkd.service || true
 run systemctl set-default multi-user.target
 
 # --- clean up ------------------------------------------------------------
+# linux-aarch64 is pure bloat here: it got pulled in as a dependency during
+# package install, but xun boots its own device-specific kernel/DTB, never
+# this one. Strip it and its generated initramfs/boot files.
+if run pacman -Qq linux-aarch64 >/dev/null 2>&1; then
+	run pacman -Rns --noconfirm linux-aarch64
+fi
+rm -f "$R"/boot/vmlinuz-linux-aarch64 "$R"/boot/initramfs-linux-aarch64*.img
+
+# The toolchain used only to build qrtr/rmtfs/tqftpserv/qbootctl above
+# (base-devel, git) isn't needed at runtime either; build-platform-helpers.sh
+# already removed meson/ninja, this removes the rest. Best-effort: if pacman
+# refuses because something else still depends on one of these, leave it
+# rather than fail the whole build over a few hundred MB.
+# shellcheck disable=SC2046
+run pacman -Rns --noconfirm $(run pacman -Qgq base-devel) git 2>/dev/null || true
+
 run pacman -Scc --noconfirm
 rm -f "$R"/etc/ssh/ssh_host_* "$R/var/lib/dbus/machine-id" "$R/etc/machine-id"
 : >"$R/etc/machine-id"
