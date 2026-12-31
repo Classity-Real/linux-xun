@@ -51,11 +51,22 @@ case "$DESKTOP" in
 	check "on-screen keyboard file $kbd" test -s "$R$kbd"
 	;;
 esac
-# Disclosed gaps in this first Arch pass -- fail loudly if any of these
-# accidentally get enabled/referenced before they're actually ported, rather
-# than silently shipping a half-wired unit.
-for u in qbootctl.service rmtfs.service tqftpserv.service xun-modem.service xun-sensors.service; do
-	check "$u correctly NOT present yet (known gap)" sh -c "[ ! -e '$R/etc/systemd/system/$u' ] && [ ! -e '$R/usr/lib/systemd/system/$u' ]"
-done
+# rmtfs/tqftpserv/qbootctl/xun-modem: built from upstream source
+# (build/archlinux/build-platform-helpers.sh) since there's no Arch Linux
+# ARM package for them, specifically to get Wi-Fi/modem firmware working
+# (ath10k_snoc on WCN3990 gets its WLAN firmware from the modem DSP, served
+# over QRTR by tqftpserv).
+check "command qrtr-cfg (confirms libqrtr/qrtr built)" in_root "PATH=/usr/sbin:/usr/bin command -v qrtr-cfg"
+check "command rmtfs" in_root "PATH=/usr/sbin:/usr/bin command -v rmtfs"
+check "command tqftpserv" in_root "PATH=/usr/sbin:/usr/bin command -v tqftpserv"
+check "command qbootctl" in_root "PATH=/usr/sbin:/usr/bin command -v qbootctl"
+check "rmtfs.service enabled" in_root "systemctl is-enabled --quiet rmtfs.service"
+check "tqftpserv.service enabled" in_root "systemctl is-enabled --quiet tqftpserv.service"
+check "xun-modem.service enabled" in_root "systemctl is-enabled --quiet xun-modem.service"
+# Disclosed gap in this first Arch pass -- fail loudly if sensors
+# accidentally get enabled/referenced before they're actually ported,
+# rather than silently shipping a half-wired unit.
+check "xun-sensors.service correctly NOT present yet (known gap)" \
+	sh -c "[ ! -e '$R/etc/systemd/system/xun-sensors.service' ] && [ ! -e '$R/usr/lib/systemd/system/xun-sensors.service' ]"
 echo "verification: $fails failure(s)"
 [ "$fails" = 0 ]

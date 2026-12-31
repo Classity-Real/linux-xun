@@ -4,9 +4,10 @@
 # dispatch only -- not run automatically on every push.
 #
 # EARLY/EXPERIMENTAL, more so than build-debian.yml: only KDE Plasma is
-# ported, sensors are not wired up, and qbootctl/rmtfs/tqftpserv/umtp-responder
-# have no Arch Linux ARM package yet (so A/B bootctl switching, modem/Wi-Fi
-# firmware bring-up and MTP mode are not yet ported either). See
+# ported, sensors are not wired up, and umtp-responder has no Arch Linux
+# ARM package yet (so MTP mode isn't ported). qrtr/rmtfs/tqftpserv/qbootctl
+# (modem/Wi-Fi firmware bring-up, A/B bootctl) also have no Arch package but
+# are built from upstream source at image-build time -- see
 # build/archlinux/README.md for the full gap list.
 #
 # Artifacts are named xun-archlinux-* to stay clearly separate from the
@@ -76,7 +77,7 @@ jobs:
           set -euo pipefail
           required=(
             build/archlinux/make-archlinux-image.sh build/archlinux/image-inner.sh
-            build/archlinux/verify-rootfs.sh
+            build/archlinux/verify-rootfs.sh build/archlinux/build-platform-helpers.sh
             build/archlinux/packages/base.txt build/archlinux/packages/kde.txt
           )
           for file in "${required[@]}"; do
@@ -147,9 +148,9 @@ jobs:
             echo "Alpine xun-install-image workflow)."
             echo
             echo "KNOWN GAPS in this first pass -- see build/archlinux/README.md:"
-            echo "  no sensors (hexagonrpcd/libssc not ported), no modem/Wi-Fi"
-            echo "  firmware bring-up (qbootctl/rmtfs/tqftpserv not ported), no"
-            echo "  MTP mode (umtp-responder not ported)."
+            echo "  no sensors (hexagonrpcd/libssc not ported), no MTP mode"
+            echo "  (umtp-responder not ported). Modem/Wi-Fi firmware bring-up"
+            echo "  (qrtr/rmtfs/tqftpserv/qbootctl) is now built from source."
             echo
             echo "fastboot flash Linux xun-archlinux-$slug.img.sparse"
             echo "fastboot --set-active=b"

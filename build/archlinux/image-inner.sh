@@ -81,6 +81,17 @@ run pacman -S --noconfirm --needed $pkgs
 # porting its build to pacman/makepkg is a separate, disclosed follow-up --
 # see build/archlinux/README.md. Sensors stay off on this image for now.
 
+# qrtr/rmtfs/tqftpserv/qbootctl also have no Arch Linux ARM package, but
+# unlike hexagonrpcd they're small, dependency-light and genuinely needed
+# for Wi-Fi/modem bring-up (ath10k_snoc gets its WLAN firmware from the
+# modem DSP, served over QRTR by tqftpserv -- see the &remoteproc_mpss
+# comment in build/kernel-dts/sm6225-xiaomi-xun.dts), so build them from
+# their real upstream source (github.com/linux-msm/*, the same projects
+# Debian packages these from) rather than deferring them.
+cp "$D/build-platform-helpers.sh" "$R/var/tmp/"
+run sh /var/tmp/build-platform-helpers.sh
+rm -f "$R/var/tmp/build-platform-helpers.sh"
+
 # --- files shared with the Alpine/Debian builds (single source of truth) ---
 dev=$SRC/device
 put() { # put <mode> <path below device/> [destination]
@@ -175,15 +186,26 @@ printf 'PermitRootLogin prohibit-password\nPubkeyAuthentication yes\nPasswordAut
 	>"$R/etc/ssh/sshd_config.d/10-xun.conf"
 
 # --- services ----------------------------------------------------------------
-# qbootctl/rmtfs/tqftpserv/xun-sensors/xun-modem are left out of `units` --
-# their packages/units don't exist on this image yet (see the gaps noted
-# above and in build/archlinux/README.md). sshd (not "ssh" -- that's
-# Debian's alias) is the real unit name on Arch.
+# xun-sensors is still left out of `units` -- hexagonrpcd has no Arch
+# package yet (see build/archlinux/README.md). rmtfs/tqftpserv/xun-modem
+# are now built from source above; qbootctl has no systemd unit upstream
+# (it's a plain CLI tool, not something Debian's own packaging adds a
+# service for), so there's nothing to enable for it here. sshd (not "ssh"
+# -- that's Debian's alias) is the real unit name on Arch.
 units="sshd NetworkManager bluetooth chronyd \
 	xun-usb xun-usb-dpdm xun-usb-reconnect xun-stability xun-zram \
 	xun-gpu-perf xun-audio xun-time-sync serial-getty@ttyGS0"
 # shellcheck disable=SC2086
 run systemctl enable $units
+# rmtfs/tqftpserv/qbootctl were just built from their own upstream source
+# (not Debian's packaging), so the exact unit filenames their build systems
+# install aren't all independently confirmed; enable each individually with
+# a clear warning instead of one command that would abort the whole build
+# over a single wrong guess. verify-rootfs.sh below checks what actually
+# matters (rmtfs.service, tqftpserv.service, xun-modem.service enabled).
+for u in rmtfs rmtfs-dir tqftpserv tqftpserv-populate-readwrite xun-modem; do
+	run systemctl enable "$u" || echo "WARNING: could not enable $u.service (see build/archlinux/README.md)" >&2
+done
 # NetworkManager handles networking on this image (same as Alpine/Debian);
 # systemd-networkd got pulled in and enabled by base/dhcpcd and would fight
 # it for interfaces.

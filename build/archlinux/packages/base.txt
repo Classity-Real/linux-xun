@@ -34,11 +34,10 @@ bluez
 bluez-utils
 chrony
 dnsmasq
-# Qualcomm platform helpers -- KNOWN GAP: qbootctl, rmtfs and tqftpserv have
-# no official Arch Linux ARM package (Debian carries its own builds of
-# these). Left out of this first pass rather than guessing at an AUR/source
-# build blind; xun-usb-mode, A/B bootctl switching and the modem TFTP
-# service are not yet ported. See build/archlinux/README.md.
+# Qualcomm platform helpers (qrtr, rmtfs, tqftpserv, qbootctl) have no
+# official Arch Linux ARM package, so they're built from their real
+# upstream source at image-build time instead -- see
+# build/archlinux/build-platform-helpers.sh and build/archlinux/README.md.
 # Audio: PulseAudio, matching the Alpine/Debian images
 alsa-utils
 alsa-ucm-conf
