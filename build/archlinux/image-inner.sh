@@ -184,6 +184,11 @@ units="sshd NetworkManager bluetooth chronyd \
 	xun-gpu-perf xun-audio xun-time-sync serial-getty@ttyGS0"
 # shellcheck disable=SC2086
 run systemctl enable $units
+# NetworkManager handles networking on this image (same as Alpine/Debian);
+# systemd-networkd got pulled in and enabled by base/dhcpcd and would fight
+# it for interfaces.
+run systemctl disable systemd-networkd.service || true
+run systemctl mask systemd-networkd.service || true
 # KDE here follows the Debian image's KDE case: tty1 autologin execs the
 # session directly, no display manager, so multi-user.target is enough.
 run systemctl set-default multi-user.target

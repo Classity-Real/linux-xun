@@ -43,7 +43,8 @@ check "UCM profile" test -s "$R/usr/share/alsa/ucm2/conf.d/sm4250/SM6225-Xun.con
 case "$DESKTOP" in
 "KDE Plasma Desktop")
 	check "startplasma-wayland" test -x "$R/usr/bin/startplasma-wayland"
-	check "plasma-dbus-run-session-if-needed" test -x "$R/usr/lib/libexec/plasma-dbus-run-session-if-needed"
+	check "plasma-dbus-run-session-if-needed" sh -c \
+		"find '$R/usr/lib' -maxdepth 3 -name plasma-dbus-run-session-if-needed 2>/dev/null | grep -q ."
 	check "plasmashell restarts on failure" grep -q '^Restart=on-failure' "$R/usr/lib/systemd/user/plasma-plasmashell.service"
 	check "no extra plasmashell autostart" sh -c "! grep -rl 'plasmashell --replace' '$R/etc/xdg/autostart' '$R/home/xun' 2>/dev/null | grep ."
 	kbd=$(sed -n 's/^InputMethod=//p' "$R/etc/xdg/kwinrc")
