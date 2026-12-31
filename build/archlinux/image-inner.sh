@@ -40,6 +40,10 @@ curl -fL --retry 3 -o "$tarball" "$TARBALL_URL"
 tar --numeric-owner -xpzf "$tarball" -C "$R"
 rm -f "$tarball"
 
+# The ArchLinuxARM tarball ships /etc/resolv.conf as a (dangling, since
+# systemd-resolved isn't running here) symlink; cp refuses to write through
+# that, so remove it first instead of following it.
+rm -f "$R/etc/resolv.conf"
 cp /etc/resolv.conf "$R/etc/resolv.conf"
 mount -t proc proc "$R/proc"
 mount --rbind /sys "$R/sys"; mount --make-rslave "$R/sys"
