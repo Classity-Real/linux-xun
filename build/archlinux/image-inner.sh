@@ -53,6 +53,13 @@ trap cleanup EXIT
 
 run() { chroot "$R" /usr/bin/env PATH=/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
 
+# pacman 7's download sandboxing needs Landlock, which this
+# privileged-but-emulated (qemu-user-static) chroot doesn't have ("switching
+# to sandbox user 'alpm' failed!"); turn it off for this build only.
+if ! grep -q '^DisableSandbox' "$R/etc/pacman.conf"; then
+	sed -i '/^\[options\]/a DisableSandbox' "$R/etc/pacman.conf"
+fi
+
 # pacman's package signature keyring has to be initialized before anything
 # can be installed; the tarball ships pacman-key but not a populated keyring.
 run pacman-key --init
