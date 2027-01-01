@@ -226,11 +226,30 @@ rm -f "$R"/boot/vmlinuz-linux-aarch64 "$R"/boot/initramfs-linux-aarch64*.img
 
 # The toolchain used only to build qrtr/rmtfs/tqftpserv/qbootctl above
 # (base-devel, git) isn't needed at runtime either; build-platform-helpers.sh
-# already removed meson/ninja, this removes the rest. Best-effort: if pacman
-# refuses because something else still depends on one of these, leave it
-# rather than fail the whole build over a few hundred MB.
-# shellcheck disable=SC2046
-run pacman -Rns --noconfirm $(run pacman -Qgq base-devel) git 2>/dev/null || true
+# already removed meson/ninja, this removes the rest. base-devel on current
+# Arch is an actual meta-package (Depends= on gcc/make/patch/etc), not a
+# classic group, so `pacman -Qgq base-devel` finds nothing ("group
+# 'base-devel' was not found") and silently does nothing -- -Rns on the
+# meta-package itself sweeps its now-unneeded dependencies instead.
+# Best-effort: if pacman refuses because something else still depends on
+# one of these, leave it rather than fail the whole build over a few
+# hundred MB.
+run pacman -Rns --noconfirm base-devel git 2>/dev/null || true
+
+# The ArchLinuxARM tarball pre-installs firmware for every vendor (amd,
+# amdgpu, nvidia, intel, broadcom, realtek, ...), not just this device's --
+# irrelevant on a Qualcomm SoC, and easily the single biggest contributor to
+# image size (each vendor's blob set runs hundreds of MB). This device's
+# own firmware (qcom/ath10k/focaltech, already verified present above) is
+# supplied by build/firmware, copied in earlier in this script -- keep only
+# linux-firmware-qcom/atheros as a fallback for anything that tree doesn't
+# cover and drop the rest. Best-effort: package names can change upstream.
+run pacman -Rns --noconfirm \
+	linux-firmware-amd linux-firmware-amdgpu linux-firmware-broadcom \
+	linux-firmware-cirrus linux-firmware-intel linux-firmware-mediatek \
+	linux-firmware-nvidia linux-firmware-other linux-firmware-radeon \
+	linux-firmware-realtek linux-firmware-ti linux-firmware-whence \
+	2>/dev/null || true
 
 run pacman -Scc --noconfirm
 rm -f "$R"/etc/ssh/ssh_host_* "$R/var/lib/dbus/machine-id" "$R/etc/machine-id"
