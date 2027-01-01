@@ -23,7 +23,10 @@ xdg-user-dirs
 # not in official Arch repos, so this uses onboard instead (same fallback
 # already proven for Budgie on Debian).
 onboard
-konsole
-dolphin
+# Apps trimmed down to just what was asked for: Kate (editor), system
+# settings/core Plasma, and Epiphany instead of Firefox (WebKitGTK-based,
+# lighter than Firefox's own bundled toolchain). No Dolphin or Konsole --
+# ssh is always available for a shell, and kio-extras/kate's own file
+# picker cover basic file access without a separate file manager.
 kate
-firefox
+epiphany

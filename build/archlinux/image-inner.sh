@@ -65,6 +65,16 @@ fi
 sed -i '/^CheckSpace/d' "$R/etc/pacman.conf"
 mkdir -p "$R/var/cache/pacman/pkg"
 
+# Man pages, info pages and most packaged docs are pure size on a tablet
+# nobody is reading `man` on locally -- ssh in and `man` still works from
+# any other machine. NoExtract skips extracting these files at install
+# time (safe: nothing depends on them being present), rather than trying to
+# delete them afterward package by package. Must go under [options], like
+# DisableSandbox above -- not appended at EOF, which would land it under
+# whichever repo section happens to be last and be silently ignored.
+sed -i '/^\[options\]/a NoExtract = usr/share/man/* usr/share/doc/* usr/share/info/*' \
+	"$R/etc/pacman.conf"
+
 # pacman's package signature keyring has to be initialized before anything
 # can be installed; the tarball ships pacman-key but not a populated keyring.
 run pacman-key --init
@@ -257,6 +267,11 @@ run pacman -Rns --noconfirm \
 	linux-firmware-nvidia linux-firmware-other linux-firmware-radeon \
 	linux-firmware-realtek linux-firmware-ti \
 	2>/dev/null || true
+
+# NoExtract (above) only stops *future* extraction; the base tarball itself
+# already shipped with man/doc/info pages from before pacman.conf was
+# touched. Nothing at runtime depends on these being present.
+rm -rf "$R"/usr/share/man/* "$R"/usr/share/doc/* "$R"/usr/share/info/*
 
 run pacman -Scc --noconfirm
 rm -f "$R"/etc/ssh/ssh_host_* "$R/var/lib/dbus/machine-id" "$R/etc/machine-id"
