@@ -244,11 +244,18 @@ run pacman -Rns --noconfirm base-devel git 2>/dev/null || true
 # supplied by build/firmware, copied in earlier in this script -- keep only
 # linux-firmware-qcom/atheros as a fallback for anything that tree doesn't
 # cover and drop the rest. Best-effort: package names can change upstream.
+# linux-firmware (the catch-all umbrella) Depends= on every one of its own
+# per-vendor sub-packages, so it has to come out in the same transaction as
+# them or pacman refuses the whole removal ("breaks dependency ... required
+# by linux-firmware"). linux-firmware-qcom/atheros don't depend on that
+# umbrella (only on -whence, for the shared licensing text), so they're
+# unaffected and stay.
 run pacman -Rns --noconfirm \
+	linux-firmware \
 	linux-firmware-amd linux-firmware-amdgpu linux-firmware-broadcom \
 	linux-firmware-cirrus linux-firmware-intel linux-firmware-mediatek \
 	linux-firmware-nvidia linux-firmware-other linux-firmware-radeon \
-	linux-firmware-realtek linux-firmware-ti linux-firmware-whence \
+	linux-firmware-realtek linux-firmware-ti \
 	2>/dev/null || true
 
 run pacman -Scc --noconfirm
