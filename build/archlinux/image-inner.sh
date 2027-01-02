@@ -18,7 +18,8 @@ TARBALL_URL=${TARBALL_URL:-$MIRROR/os/ArchLinuxARM-aarch64-latest.tar.gz}
 
 case "$DESKTOP" in
 "KDE Plasma Desktop") list=kde slug=kde ;;
-*) echo "Unsupported desktop selection: $DESKTOP (only KDE Plasma Desktop is ported so far)" >&2; exit 1 ;;
+"GNOME Desktop") list=gnome slug=gnome ;;
+*) echo "Unsupported desktop selection: $DESKTOP (only KDE Plasma Desktop and GNOME Desktop are ported so far)" >&2; exit 1 ;;
 esac
 IMG=$OUT/xun-archlinux-$slug.img
 
@@ -152,6 +153,18 @@ kde)
 	mkdir -p "$R/etc/environment.d"
 	echo 'QSG_USE_SIMPLE_ANIMATION_DRIVER=1' >"$R/etc/environment.d/90-xun.conf"
 	;;
+gnome)
+	# Force GNOME Shell's built-in on-screen keyboard on, rather than
+	# relying on its no-physical-keyboard autodetection (unreliable in an
+	# appliance image that never goes through a first-run wizard).
+	mkdir -p "$R/etc/dconf/profile" "$R/etc/dconf/db/local.d"
+	printf 'user-db:user\nsystem-db:local\n' >"$R/etc/dconf/profile/user"
+	cat >"$R/etc/dconf/db/local.d/00-xun" <<'DCONF'
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true
+DCONF
+	run dconf update
+	;;
 esac
 
 # --- system configuration ---------------------------------------------------
@@ -221,8 +234,9 @@ done
 # it for interfaces.
 run systemctl disable systemd-networkd.service || true
 run systemctl mask systemd-networkd.service || true
-# KDE here follows the Debian image's KDE case: tty1 autologin execs the
-# session directly, no display manager, so multi-user.target is enough.
+# Both desktops follow the Debian image's KDE case: tty1 autologin execs the
+# session directly, no display manager (no SDDM, no GDM), so
+# multi-user.target is enough.
 run systemctl set-default multi-user.target
 
 # --- clean up ------------------------------------------------------------

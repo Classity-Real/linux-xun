@@ -3,9 +3,9 @@
 # boot/kernel/firmware baseline as .github/workflows/image.yml. Manual
 # dispatch only -- not run automatically on every push.
 #
-# EARLY/EXPERIMENTAL, more so than build-debian.yml: only KDE Plasma is
-# ported, sensors are not wired up, and umtp-responder has no Arch Linux
-# ARM package yet (so MTP mode isn't ported). qrtr/rmtfs/tqftpserv/qbootctl
+# EARLY/EXPERIMENTAL, more so than build-debian.yml: only KDE Plasma and
+# GNOME are ported, sensors are not wired up, and umtp-responder has no Arch
+# Linux ARM package yet (so MTP mode isn't ported). qrtr/rmtfs/tqftpserv/qbootctl
 # (modem/Wi-Fi firmware bring-up, A/B bootctl) also have no Arch package but
 # are built from upstream source at image-build time -- see
 # build/archlinux/README.md for the full gap list.
@@ -24,6 +24,7 @@ on:
         default: KDE Plasma Desktop
         options:
           - KDE Plasma Desktop
+          - GNOME Desktop
       size:
         description: "Image size (e.g. 64G; filesystem grows to fill the Linux partition on boot)"
         required: false
@@ -79,6 +80,7 @@ jobs:
             build/archlinux/make-archlinux-image.sh build/archlinux/image-inner.sh
             build/archlinux/verify-rootfs.sh build/archlinux/build-platform-helpers.sh
             build/archlinux/packages/base.txt build/archlinux/packages/kde.txt
+            build/archlinux/packages/gnome.txt
           )
           for file in "${required[@]}"; do
             test -s "$file" || { echo "::error::Required build input missing or empty: $file"; exit 1; }
@@ -106,6 +108,7 @@ jobs:
           set -euo pipefail
           case "$DESKTOP" in
             "KDE Plasma Desktop") slug=kde ;;
+            "GNOME Desktop") slug=gnome ;;
           esac
           IMG="build/out/xun-archlinux-$slug.img.sparse"
           MANIFEST="build/out/xun-archlinux-$slug.packages.txt"
@@ -137,6 +140,7 @@ jobs:
           set -euo pipefail
           case "$DESKTOP" in
             "KDE Plasma Desktop") slug=kde ;;
+            "GNOME Desktop") slug=gnome ;;
           esac
           {
             echo "Redmi Pad SE (xun) — EXPERIMENTAL Arch Linux ARM ($DESKTOP) image"

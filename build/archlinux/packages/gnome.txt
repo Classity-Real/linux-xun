@@ -1,0 +1,23 @@
+# Plain/stock GNOME Shell on Wayland, no GDM (tty1 autologin -- same pattern
+# as the KDE image). "Normal GNOME", not a trimmed-down or mobile-shell
+# variant: this is the standard out-of-the-box app set (Files, Terminal,
+# Text Editor, Settings), not a custom selection like the KDE image's.
+gnome-shell
+gnome-session
+gnome-control-center
+gnome-backgrounds
+gnome-terminal
+gnome-text-editor
+nautilus
+gnome-bluetooth-3.0
+# GNOME Shell's own polkit authentication-agent integration is built in, but
+# ship the standalone agent too as a fallback (tiny, gtk3-based).
+polkit-gnome
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xdg-user-dirs-gtk
+# No "onboard" here, unlike KDE/LXQt: GNOME Shell has its own built-in
+# on-screen keyboard (part of gnome-shell itself) that shows automatically
+# on a touch-only device with no physical keyboard attached. The dconf
+# override below (see image-inner.sh) forces it on regardless of
+# autodetection, since autodetection can be unreliable in an appliance image.

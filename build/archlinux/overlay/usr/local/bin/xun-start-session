@@ -3,7 +3,7 @@
 # logind session and set XDG_RUNTIME_DIR and the user D-Bus address.
 # Output goes to the journal: journalctl -t xun-session
 #
-# Only KDE Plasma is ported to Arch so far.
+# KDE Plasma and GNOME are ported to Arch so far.
 [ -n "${XDG_RUNTIME_DIR:-}" ] || { echo "no logind session" >&2; exit 1; }
 export XDG_SESSION_TYPE=wayland
 case "$(cat /etc/xun/desktop)" in
@@ -19,6 +19,14 @@ case "$(cat /etc/xun/desktop)" in
 	fi
 	echo "plasma-dbus-run-session-if-needed not found; starting without it" >&2
 	exec systemd-cat -t xun-session /usr/bin/startplasma-wayland
+	;;
+"GNOME Desktop")
+	export XDG_CURRENT_DESKTOP=GNOME DESKTOP_SESSION=gnome
+	# pam_systemd already exported DBUS_SESSION_BUS_ADDRESS for this login,
+	# so gnome-session can be execed directly -- no dbus-run-session wrapper
+	# needed (same reasoning as the KDE case above: the D-Bus user session
+	# already exists by the time this script runs).
+	exec systemd-cat -t xun-session /usr/bin/gnome-session
 	;;
 *)
 	echo "nothing to start for this desktop" >&2

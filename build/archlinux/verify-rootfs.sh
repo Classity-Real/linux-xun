@@ -50,6 +50,12 @@ case "$DESKTOP" in
 	kbd=$(sed -n 's/^InputMethod=//p' "$R/etc/xdg/kwinrc")
 	check "on-screen keyboard file $kbd" test -s "$R$kbd"
 	;;
+"GNOME Desktop")
+	check "gnome-session" test -x "$R/usr/bin/gnome-session"
+	check "gnome-shell" test -x "$R/usr/bin/gnome-shell"
+	check "on-screen keyboard forced on via dconf" grep -q '^screen-keyboard-enabled=true' "$R/etc/dconf/db/local.d/00-xun"
+	check "no GDM (tty1 autologin only, like the KDE image)" test ! -e "$R/usr/bin/gdm"
+	;;
 esac
 # rmtfs/tqftpserv/qbootctl/xun-modem: built from upstream source
 # (build/archlinux/build-platform-helpers.sh) since there's no Arch Linux

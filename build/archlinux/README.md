@@ -1,13 +1,16 @@
 # Arch Linux ARM image (experimental, first pass)
 
-Status: builds a flashable KDE Plasma rootfs image for the `Linux`
+Status: builds a flashable KDE Plasma or GNOME rootfs image for the `Linux`
 partition (`PARTLABEL=Linux`, `/dev/mmcblk1p92`), reusing the existing xun
 kernel, DTB, initramfs and boot chain untouched. Android userdata
 (`/dev/mmcblk1p91`) and Android boot are never touched by this pipeline,
 same guarantee as the Alpine and Debian images.
 
-Not yet tested on hardware. CI build success means the image assembles and
-passes static checks (`verify-rootfs.sh`), not that it boots.
+Hardware-confirmed (KDE Plasma build): boots to the desktop, Wi-Fi and
+Bluetooth both working (the qrtr/rmtfs/tqftpserv/xun-modem firmware
+bring-up below is what fixed Wi-Fi). GNOME Desktop is new and has only
+passed CI's static checks (`verify-rootfs.sh`) so far, not yet boot-tested
+on hardware.
 
 ## Known gaps in this first pass
 
@@ -20,9 +23,12 @@ passes static checks (`verify-rootfs.sh`), not that it boots.
 - **No MTP mode.** `umtp-responder`, which `xun-usb-mode` uses for the MTP
   USB function, has no official Arch package and has no straightforward
   upstream source to build the way qrtr/rmtfs/tqftpserv/qbootctl do.
-- **Only KDE Plasma.** XFCE/GNOME/Budgie are not ported; their touch-mapping
-  and session-startup work from the Debian image is KDE-equivalent-only
-  here so far (KDE itself doesn't need a labwc touch-mapping fix).
+- **Only KDE Plasma and GNOME.** XFCE/Budgie are not ported; their
+  touch-mapping and session-startup work from the Debian image is
+  KDE/GNOME-equivalent-only here so far. GNOME's on-screen keyboard is its
+  own built-in one (forced on via a dconf override in `image-inner.sh`
+  rather than the `onboard` package KDE/XFCE use), since gnome-shell ships
+  one itself.
 
 Everything else carried over from the Debian image is unaffected: touch,
 display, GPU, Bluetooth, audio (ALSA/PulseAudio/UCM), USB (ConfigFS
