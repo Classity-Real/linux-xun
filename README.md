@@ -53,6 +53,5 @@ Currently fixing some hang by saying “Handover signaled, but it already happen
 Since the boot will find the partition name:“Linux” so technically it needs some dual booting script but I’ll make a userdata only boot.
 
 ## Credits
- - https://t.me/g99mybeloved: Sent Fixes.
  - Codex, Claude, Qoder: Fixes some stuff in the way
  - /home/whitey: Main Repository owner and some lazy bum.
