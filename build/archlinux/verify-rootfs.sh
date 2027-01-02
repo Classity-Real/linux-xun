@@ -22,6 +22,8 @@ check "no SDDM (tty1 autologin only, like Debian's KDE image)" test ! -e "$R/usr
 for bin in setpriv flock nsenter unshare dbus-send loginctl dnsmasq alsaucm hwclock curl ip resize2fs ssh-keygen pacman; do
 	check "command $bin" in_root "PATH=/usr/sbin:/usr/bin command -v $bin"
 done
+check "hardware watchdog armed (xun-watchdog.conf)" grep -q '^RuntimeWatchdogSec=' "$R/etc/systemd/system.conf.d/xun-watchdog.conf"
+check "journal survives a crash/hard reset (Storage=persistent)" grep -q '^Storage=persistent' "$R/etc/systemd/journald.conf.d/xun.conf"
 check "NetworkManager enabled" in_root "systemctl is-enabled --quiet NetworkManager.service"
 check "NetworkManager not globally unmanaged" sh -c "
 	for f in '$R/etc/NetworkManager/NetworkManager.conf' '$R'/etc/NetworkManager/conf.d/*.conf; do
